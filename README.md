@@ -9,7 +9,7 @@
 - **🎨 实机风 3D 效果图 & 交互绘本地图画廊**：https://flysoar.github.io/petit-planet-hexia-blueprint/gallery.html
 - **📐 主蓝图（169×140 逐格方块 + 7色路网 + 鱼虫花矿刷新视图）**：https://flysoar.github.io/petit-planet-hexia-blueprint/
 - **🗂️ 4 套初期风格方案对比网页**：https://flysoar.github.io/petit-planet-hexia-blueprint/four-schemes.html
-- **📖 完整文字施工总册与逐院家具清单**：见 [PLAN.md](./PLAN.md)
+- **📖 完整文字施工总册与逐院家具清单（网页排版版）**：https://flysoar.github.io/petit-planet-hexia-blueprint/plan.html （源码见 [PLAN.md](./PLAN.md)）
 
 ---
 

@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《星布谷地》禾夏星系 ·「浮光十院」拍照打卡全星施工总册 — 完整施工总册</title>
+  <meta name="description" content="《星布谷地 Petit Planet》禾夏星系「浮光十院」完整文字施工总册：8种空间分隔、7色路网与11桥12坡坐标、10位友邻家具清单与全生态刷新v2.0规范。" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #475569;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --secondary: #f1f5f9;
+      --secondary-fg: #1e293b;
+      --code-bg: #f1f5f9;
+      --code-fg: #b91c1c;
+      --pre-bg: #0f172a;
+      --pre-fg: #e2e8f0;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      --svg-line: #475569;
+      --node-blue: #eff6ff;
+      --node-green: #f0fdf4;
+      --node-amber: #fffbeb;
+      --node-pink: #fdf2f8;
+      --node-purple: #f5f3ff;
+      --node-orange: #fff7ed;
+      --node-teal: #f0fdfa;
+      --node-slate: #f1f5f9;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --fg: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --secondary: #1e293b;
+      --secondary-fg: #e2e8f0;
+      --code-bg: #1e293b;
+      --code-fg: #fda4af;
+      --pre-bg: #020617;
+      --pre-fg: #e2e8f0;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+      --svg-line: #94a3b8;
+      --node-blue: #172554;
+      --node-green: #052e16;
+      --node-amber: #451a03;
+      --node-pink: #500724;
+      --node-purple: #2e1065;
+      --node-orange: #431407;
+      --node-teal: #042f2e;
+      --node-slate: #1e293b;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; padding: 16px;
+      background: var(--bg); color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 14.5px; line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px 20px; box-shadow: var(--shadow);
+    }
+    .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .row-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .badge {
+      display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 6px;
+      font-size: 12px; font-weight: 600; background: var(--primary); color: var(--primary-fg);
+    }
+    h1 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; }
+    .sub { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 500;
+      border: 1px solid var(--border); background: var(--card); color: var(--fg);
+      cursor: pointer; text-decoration: none; transition: opacity .15s;
+      white-space: nowrap;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn.primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); font-weight: 600; }
+
+    /* Two-column layout: Sticky TOC + Article */
+    .layout { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
+    @media (min-width: 1024px) {
+      .layout { grid-template-columns: 260px minmax(0, 1fr); }
+      .toc-card { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+    }
+    .toc-title {
+      font-size: 13px; font-weight: 700; margin: 0 0 10px; padding-bottom: 8px;
+      border-bottom: 1px solid var(--border); color: var(--fg);
+    }
+    .toc-nav { display: flex; flex-direction: column; gap: 4px; }
+    .toc-link {
+      display: block; text-decoration: none; color: var(--muted);
+      padding: 5px 8px; border-radius: 7px; font-size: 12.5px; line-height: 1.4;
+      transition: background .15s, color .15s;
+    }
+    .toc-link:hover, .toc-link.active { background: var(--secondary); color: var(--primary); font-weight: 600; }
+    .toc-h2 { font-weight: 600; color: var(--fg); margin-top: 4px; }
+    .toc-h3 { padding-left: 18px; font-size: 12px; }
+
+    /* Markdown Article Typography */
+    .article { padding: 24px 28px; }
+    @media (max-width: 640px) { .article { padding: 16px; } }
+    .article h2 {
+      margin: 28px 0 12px; padding-bottom: 8px; font-size: 19px; font-weight: 700;
+      border-bottom: 2px solid var(--border); scroll-margin-top: 16px;
+    }
+    .article h2:first-of-type { margin-top: 12px; }
+    .article h3 {
+      margin: 22px 0 10px; font-size: 15.5px; font-weight: 700; color: var(--primary);
+      scroll-margin-top: 16px;
+    }
+    .article p { margin: 8px 0 12px; }
+    .article ul, .article ol { margin: 8px 0 14px; padding-left: 22px; }
+    .article li { margin: 5px 0; }
+    .article hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+    .article code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px; padding: 1.5px 5px; border-radius: 5px;
+      background: var(--code-bg); color: var(--code-fg);
+    }
+    .code-block {
+      margin: 14px 0; padding: 14px 16px; border-radius: 10px;
+      background: var(--pre-bg); color: var(--pre-fg);
+      overflow-x: auto; font-size: 12.5px; line-height: 1.6;
+    }
+    .code-block code { background: none; color: inherit; padding: 0; font-size: inherit; }
+
+    /* Callouts */
+    .callout {
+      margin: 14px 0 18px; padding: 14px 16px; border-radius: 10px;
+      border-left: 4px solid var(--primary); background: var(--secondary);
+      font-size: 13.5px;
+    }
+    .callout-title { font-weight: 700; margin-bottom: 6px; font-size: 13.5px; }
+    .callout p { margin: 4px 0; }
+    .callout ul { margin: 6px 0 2px; padding-left: 20px; }
+    .callout-tip { border-left-color: #16a34a; background: rgba(22, 163, 74, 0.08); }
+    .callout-tip .callout-title { color: #15803d; }
+    [data-theme="dark"] .callout-tip .callout-title { color: #4ade80; }
+    .callout-note { border-left-color: #2563eb; background: rgba(37, 99, 235, 0.08); }
+    .callout-note .callout-title { color: #1d4ed8; }
+    [data-theme="dark"] .callout-note .callout-title { color: #60a5fa; }
+    .callout-important { border-left-color: #9333ea; background: rgba(147, 51, 234, 0.09); }
+    .callout-important .callout-title { color: #7e22ce; }
+    [data-theme="dark"] .callout-important .callout-title { color: #c084fc; }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%; overflow-x: auto; margin: 12px 0 18px;
+      border: 1px solid var(--border); border-radius: 10px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 640px; }
+    th, td {
+      padding: 9px 11px; text-align: left; vertical-align: top;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: var(--secondary); color: var(--fg); font-weight: 700; white-space: nowrap;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:nth-child(even) { background: rgba(148, 163, 184, 0.06); }
+
+    /* SVG Flowchart Card */
+    .diagram-card {
+      margin: 14px 0 18px; padding: 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--bg);
+    }
+    .diagram-title { font-size: 13px; font-weight: 700; margin-bottom: 10px; color: var(--fg); }
+    .diagram-scroll { width: 100%; overflow-x: auto; }
+    .diagram-scroll svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+
+    /* Back to top */
+    .top-btn {
+      position: fixed; right: 20px; bottom: 20px; z-index: 40;
+      padding: 8px 13px; border-radius: 999px;
+      background: var(--primary); color: var(--primary-fg);
+      border: none; font-size: 12px; font-weight: 600; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+      display: none;
+    }
+    .top-btn.show { display: inline-flex; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="row-left">
+            <span class="badge">📖 完整施工总册</span>
+            <h1>《星布谷地》禾夏星系 ·「浮光十院」拍照打卡全星施工总册</h1>
+          </div>
+          <p class="sub">
+            v2.0 颜值打卡 × 全生态刷新 · 8种创新空间分隔 · 7色路网与11桥12坡坐标 · 10友邻家具清单 · 鱼虫花矿与防吞砖铁律
+          </p>
+        </div>
+        <div class="row-left">
+          <a href="./index.html" class="btn primary">📐 169×140 逐格施工蓝图</a>
+          <a href="./gallery.html" class="btn">🎨 实机效果图 &amp; 绘本地图</a>
+          <a href="./four-schemes.html" class="btn">🗂️ 4套初期方案</a>
+          <a href="./PLAN.md" download="PLAN.md" class="btn">⬇️ 下载 Markdown</a>
+          <button id="themeBtn" class="btn">🌙 深浅色</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Body -->
+    <div class="layout">
+      <aside class="card toc-card">
+        <div class="toc-title">📑 章节目录</div>
+        <nav class="toc-nav" id="tocNav">
+          <a href="#sec-1" class="toc-link toc-h2">一、八大创新空间分隔体系（拒绝“栅栏排排坐”）</a>
+          <a href="#sec-2" class="toc-link toc-h2">二、全岛 7 色分材质路网图与 11桥 12坡精确坐标表</a>
+          <a href="#sec-3" class="toc-link toc-h3">1. 七大道路材质分区路线表</a>
+          <a href="#sec-4" class="toc-link toc-h3">2. 全岛 11 座桥梁与 12 处斜坡精确施工表</a>
+          <a href="#sec-5" class="toc-link toc-h2">三、全星各区域功能、具体家具植物配置与打卡方案</a>
+          <a href="#sec-6" class="toc-link toc-h3">1. 北境云端圣殿区（7F ~ 10F · 区块 C6~D8）</a>
+          <a href="#sec-7" class="toc-link toc-h3">2. 十位友邻独立主题院落（一户一景 · 完整嵌入 10 大友邻专属小栖地）</a>
+          <a href="#sec-8" class="toc-link toc-h3">3. 30 × 3 三阶花海风车梯田区（1F ~ 3F · 区块 E9 / G9 / I9 + G10）</a>
+          <a href="#sec-9" class="toc-link toc-h3">4. 西南下町商业花街 &amp; 南湾樱盐沙滩露天影院（访客社交核心）</a>
+          <a href="#sec-10" class="toc-link toc-h2">四、全生态刷新（鱼类 / 昆虫 / 植物杂交 / 矿石防吞砖）v2.0 专项升级</a>
+          <a href="#sec-11" class="toc-link toc-h3">1. 🐟 鱼类刷新：『2格零刷鱼镜面渠』+『四大标准图鉴刷鱼池』</a>
+          <a href="#sec-12" class="toc-link toc-h3">2. 🦋 昆虫刷新：七大生态栖息地全覆盖（18格 巡捕闭环）</a>
+          <a href="#sec-13" class="toc-link toc-h3">3. 🌸 植物杂交、野生蘑菇、集中控矿与“防吞砖”铁律</a>
+        </nav>
+      </aside>
+
+      <main class="card article">
+        <div class="callout callout-tip"><div class="callout-title">💡 摄影预设与负荷提示</div><p><strong>禾夏全局出片滤镜预设（露卡树果实 + 气象钟）</strong></p><ul><li><strong>露卡果实搭配</strong>：<code>星纹草地</code>（或 <code>朝颜草地</code>）+ <code>樱盐沙滩</code>（粉白海岸）+ <code>沉积龙礁</code>（梦幻渐变礁石）+ <code>松塔星座</code>（夜空星轨）</li><li><strong>气象钟黄金时段</strong>：日落大片调至 <strong><code>17:15 ~ 18:30</code></strong>（西海岸金粉逆光）；萤石谷/篝火/沙滩影院调至 <strong><code>20:30</code> 以后</strong></li><li><strong>负荷安全余量</strong>：本方案全岛最高区块（<code>E9</code> / <code>H9</code> 农田区）负荷仅 <strong><code>7,150 / 10,000</code></strong>，其余全部友邻庭院区块均控制在 <strong><code>~1,950 / 10,000</code></strong>，每座院落预留了超过 <strong>8,000 点</strong> 自由摆件余量，可放心堆叠灯具、花海与互动小栖地！</li></ul></div>
+<hr />
+<h2 id="sec-1">一、八大创新空间分隔体系（拒绝“栅栏排排坐”）</h2>
+<p>为了保证 <strong>11 栋住宅（自宅 + 10位友邻）与三大公共建筑之间均有 <code>14 ~ 24</code> 格以上的舒朗间距</strong>，且每户拥有 <code>14×14</code> 至 <code>23×16</code> 格的专属私密院落，全岛采用 <strong>8 种截然不同的空间立体分隔手法</strong>：</p>
+<div class="table-wrap"><table><thead><tr><th>分隔编号</th><th>空间分隔手法</th><th>应用院落 / 区域</th><th>核心造景原理与视觉效果</th></tr></thead><tbody><tr><td><strong>分隔 ①</strong></td><td><strong>360°湖心浮岛 · 单桥入户</strong></td><td>⑦ 绵朵莉「镜湖花屿岛」(<code>G5/H5</code>)</td><td>开凿 <code>4</code> 格宽方形镜面湖全包围 <code>16×15</code> 格小岛，仅北岸架一座 <strong>花野栖居花桥</strong> 通行，形成“水天一色童话孤岛”</td></tr><tr><td><strong>分隔 ②</strong></td><td><strong>退台叠瀑悬崖幕墙</strong></td><td>① 鹤玉(<code>5F</code>) vs ② 蛮蛮(<code>3F</code>) (<code>C3~E4</code>)</td><td>不设一格围栏，利用 <code>5层→3层→1层</code> 垂直高差退台，上层温泉池水顺崖壁化作 <strong>2层落差瀑布</strong> 成为下层桃林院的天然水帘背景</td></tr><tr><td><strong>分隔 ③</strong></td><td><strong>U型三面环山 · 一线天口袋谷</strong></td><td>④ 热贝尔「萤石矿谷」(<code>D5</code>)</td><td>东、北、西三面隆起 <code>4~5层</code> 峭壁合围出 <code>2层</code> 幽暗山坳，南侧仅留 <code>4</code> 格宽峡口立 <strong>苍蓝萤石拱门</strong>，外不见屋、入谷洞天</td></tr><tr><td><strong>分隔 ④</strong></td><td><strong>7层双子孤峰 · 跨裂谷悬索吊桥</strong></td><td>★ 玩家自宅(<code>7F</code>) &amp; 万象馆(<code>7F</code>) (<code>C6~C8</code>)</td><td>正北双峰拔起至 <code>7层</code>（后倚 <code>10层</code> 雪峰），中间劈出 <code>7</code> 格宽、<code>3层</code> 底的飞瀑大裂谷，唯靠高空 <strong>简木吊桥</strong> 横跨天堑</td></tr><tr><td><strong>分隔 ⑤</strong></td><td><strong>分叉双溪夹洲（森林河心洲）</strong></td><td>⑤ 伊佐奇「虫鸣森洲」(<code>C9/D10</code>)</td><td>东北山泉在 <code>2层</code> 分流为东西两条 <code>3</code> 格宽清溪，将 <code>20×16</code> 格森林院落环抱成溪心绿洲，南端汇流处架柚木小桥</td></tr><tr><td><strong>分隔 ⑥</strong></td><td><strong>三阶花海梯田 · 水渠留白嵌合</strong></td><td>⑨ 缇卡(<code>3F</code>) / 风车谷(<code>2F</code>) / ⑩ 云果(<code>1F</code>)</td><td>东部 <code>3→2→1层</code> 阶梯降落，中央纵向灌溉水渠切开“西侧农田”与“东侧农舍”，且中间第 <code>2层</code> 故意不放房、留给 <strong>大风车谷仓</strong> 做呼吸留白</td></tr><tr><td><strong>分隔 ⑦</strong></td><td><strong>下沉防风沙洲 · 绿洲水潭半围</strong></td><td>⑥ 萨飞里「落日原野营」(<code>F3/G3</code>)</td><td>北侧堆起 <code>2层</code> 防风山脊遮挡半山建筑视线，东侧紧贴内湾绿洲水潭，营造开阔粗犷的低地篝火野营盆地</td></tr><tr><td><strong>分隔 ⑧</strong></td><td><strong>临海悬崖挑台 &amp; 红砖花廊街巷</strong></td><td>③ 多杰朗(<code>3F</code>) / ⑧ 哈佩诺(<code>2F</code>) / 格连商店(<code>1F</code>)</td><td>紧贴西/南海岸线抬起 <code>2~3层</code> 独立观海木甲板挑台，自带私家草坡直落沙滩，独享无遮挡海景与港湾航道</td></tr></tbody></table></div>
+<hr />
+<h2 id="sec-2">二、全岛 7 色分材质路网图与 11桥 12坡精确坐标表</h2>
+<div class="callout callout-note"><div class="callout-title">📝 路网设计准则</div><p><strong>路网设计准则</strong>：游戏中所有路面 <strong>负荷均为 <code>0</code></strong>！本方案采用“<strong>一区一材质、入园换铺装</strong>”的摄影级铺装法则——主干道宽 <code>3</code> 格保证多人并肩拍照不拥挤，入户支路宽 <code>2</code> 格曲径通幽，配合滚筒刷 <code>T</code> 键精准修圆外转角。</p></div>
+<h3 id="sec-3">1. 七大道路材质分区路线表</h3>
+
+<div class="diagram-card">
+  <div class="diagram-title">🛣️ 全岛七大材质路网连通拓扑图（1F 主环线 ⇄ 各海拔院落与打卡区）</div>
+  <div class="diagram-scroll">
+    <svg viewBox="0 0 980 430" width="980" height="430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="禾夏浮光十院全岛路网连通图">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" opacity="0.72"/>
+        </marker>
+      </defs>
+      <g stroke="var(--svg-line)" stroke-width="2" fill="none" color="var(--svg-line)">
+        <!-- Main Spine: ST -> SH -> RING -->
+        <path d="M 135 215 L 185 215" stroke="#d97706" stroke-width="3.2" marker-end="url(#arr)"/>
+        <path d="M 335 215 L 395 215" stroke="#2563eb" stroke-width="3.2" marker-end="url(#arr)"/>
+        <!-- SH -> N8 -->
+        <path d="M 260 245 L 260 328 L 285 328" stroke="#64748b" marker-end="url(#arr)"/>
+        <!-- RING -> 7 branches -->
+        <!-- 1. SKY (Top) -->
+        <path d="M 480 185 L 480 48 L 620 48" stroke="#2563eb" stroke-width="3" marker-end="url(#arr)"/>
+        <!-- 2. N2 -> N1 & N3 -->
+        <path d="M 525 185 L 525 112 L 620 112" stroke="#16a34a" marker-end="url(#arr)"/>
+        <path d="M 765 102 L 820 102" stroke="#16a34a" marker-end="url(#arr)"/>
+        <path d="M 765 124 L 820 150" stroke="#0d9488" marker-end="url(#arr)"/>
+        <!-- 3. N4 Fluorite -->
+        <path d="M 565 198 L 620 175" stroke="#7c3aed" marker-end="url(#arr)"/>
+        <!-- 4. N5 Isaki -->
+        <path d="M 565 215 L 620 226" stroke="#16a34a" marker-end="url(#arr)"/>
+        <!-- 5. FARM Terraces -->
+        <path d="M 565 232 L 620 278" stroke="#ea580c" stroke-width="3" marker-end="url(#arr)"/>
+        <!-- 6. N7 -> N6 -->
+        <path d="M 525 245 L 525 330 L 620 330" stroke="#ec4899" marker-end="url(#arr)"/>
+        <path d="M 775 330 L 820 330" stroke="#ca8a04" marker-end="url(#arr)"/>
+        <!-- 7. BEACH -->
+        <path d="M 480 245 L 480 385 L 620 385" stroke="#ec4899" stroke-width="3" marker-end="url(#arr)"/>
+      </g>
+
+      <!-- Edge labels -->
+      <g font-size="11" font-weight="600" fill="var(--muted)">
+        <text x="160" y="204" text-anchor="middle">⑤红砖</text>
+        <text x="365" y="204" text-anchor="middle">①星石</text>
+        <text x="272" y="294">①石阶R1</text>
+        <text x="548" y="39" text-anchor="middle">①星石路 + 登云阶 R6~R9</text>
+        <text x="572" y="104" text-anchor="middle">②石板 + R3</text>
+        <text x="792" y="94" text-anchor="middle">R4</text>
+        <text x="792" y="150" text-anchor="middle">B7</text>
+        <text x="588" y="172" text-anchor="middle">⑦+R2</text>
+        <text x="592" y="218" text-anchor="middle">R10+B8</text>
+        <text x="590" y="274" text-anchor="middle">③花径</text>
+        <text x="570" y="322" text-anchor="middle">⑥花桥 B6</text>
+        <text x="797" y="322" text-anchor="middle">⑦沙土</text>
+        <text x="548" y="376" text-anchor="middle">⑥粉蓝棋格 (5格音符花廊)</text>
+      </g>
+
+      <!-- Nodes -->
+      <!-- ST -->
+      <g transform="translate(15,187)">
+        <rect width="120" height="56" rx="10" fill="var(--node-amber)" stroke="#d97706" stroke-width="1.6"/>
+        <text x="60" y="24" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--fg)">🚢 车站码头</text>
+        <text x="60" y="42" text-anchor="middle" font-size="11" fill="var(--muted)">区块 J3 · 1F 迎宾港</text>
+      </g>
+      <!-- SH -->
+      <g transform="translate(185,187)">
+        <rect width="150" height="56" rx="10" fill="var(--node-amber)" stroke="#d97706" stroke-width="1.6"/>
+        <text x="75" y="24" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--fg)">🏪 格连下町花街</text>
+        <text x="75" y="42" text-anchor="middle" font-size="11" fill="var(--muted)">区块 I4 · 1F 红砖商业街</text>
+      </g>
+      <!-- N8 -->
+      <g transform="translate(285,302)">
+        <rect width="158" height="52" rx="10" fill="var(--node-slate)" stroke="#64748b" stroke-width="1.5"/>
+        <text x="79" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="var(--fg)">⑧ 哈佩诺灯塔岬</text>
+        <text x="79" y="39" text-anchor="middle" font-size="11" fill="var(--muted)">2F 木甲板 · 望海岬</text>
+      </g>
+      <!-- RING (Core Hub) -->
+      <g transform="translate(395,185)">
+        <rect width="170" height="60" rx="12" fill="var(--node-blue)" stroke="#2563eb" stroke-width="2.2"/>
+        <text x="85" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="var(--fg)">✨ 中央露卡树广场</text>
+        <text x="85" y="44" text-anchor="middle" font-size="11" fill="var(--muted)">1F 内星环镜面渠 (B1~B4)</text>
+      </g>
+
+      <!-- SKY -->
+      <g transform="translate(620,22)">
+        <rect width="340" height="50" rx="10" fill="var(--node-blue)" stroke="#2563eb" stroke-width="1.8"/>
+        <text x="170" y="22" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--fg)">★ 玩家自宅 (7F) ⇄ 云端吊桥 B5 ⇄ 🏛️ 万象馆 (7F)</text>
+        <text x="170" y="39" text-anchor="middle" font-size="11" fill="var(--muted)">北境双子峰 · 10F 雪山背景 · 机位 P1</text>
+      </g>
+      <!-- N2 -->
+      <g transform="translate(620,88)">
+        <rect width="145" height="48" rx="10" fill="var(--node-green)" stroke="#16a34a" stroke-width="1.5"/>
+        <text x="72" y="21" text-anchor="middle" font-size="12" font-weight="700" fill="var(--fg)">② 蛮蛮桃林崖院</text>
+        <text x="72" y="37" text-anchor="middle" font-size="11" fill="var(--muted)">3F · 瀑下演武 (P2)</text>
+      </g>
+      <!-- N1 -->
+      <g transform="translate(820,78)">
+        <rect width="140" height="46" rx="10" fill="var(--node-green)" stroke="#16a34a" stroke-width="1.5"/>
+        <text x="70" y="20" text-anchor="middle" font-size="12" font-weight="700" fill="var(--fg)">① 鹤玉松泉汤宿</text>
+        <text x="70" y="36" text-anchor="middle" font-size="11" fill="var(--muted)">5F · 6×6高山湖</text>
+      </g>
+      <!-- N3 -->
+      <g transform="translate(820,132)">
+        <rect width="140" height="46" rx="10" fill="var(--node-teal)" stroke="#0d9488" stroke-width="1.5"/>
+        <text x="70" y="20" text-anchor="middle" font-size="12" font-weight="700" fill="var(--fg)">③ 多杰朗观海台</text>
+        <text x="70" y="36" text-anchor="middle" font-size="11" fill="var(--muted)">3F → 西沙滩 (P3)</text>
+      </g>
+      <!-- N4 -->
+      <g transform="translate(620,152)">
+        <rect width="180" height="44" rx="10" fill="var(--node-purple)" stroke="#7c3aed" stroke-width="1.5"/>
+        <text x="90" y="19" text-anchor="middle" font-size="12" font-weight="700" fill="var(--fg)">④ 热贝尔萤石矿谷</text>
+        <text x="90" y="35" text-anchor="middle" font-size="11" fill="var(--muted)">2F 一线天 + 4F 控矿坪 (P4)</text>
+      </g>
+      <!-- N5 -->
+      <g transform="translate(620,204)">
+        <rect width="230" height="44" rx="10" fill="var(--node-green)" stroke="#16a34a" stroke-width="1.5"/>
+        <text x="115" y="19" text-anchor="middle" font-size="12" font-weight="700" fill="var(--fg)">⑤ 伊佐奇双溪虫鸣森洲</text>
+        <text x="115" y="35" text-anchor="middle" font-size="11" fill="var(--muted)">2F · 18格甲虫林 + 3×16 活水溪</text>
+      </g>
+      <!-- FARM -->
+      <g transform="translate(620,256)">
+        <rect width="340" height="46" rx="10" fill="var(--node-orange)" stroke="#ea580c" stroke-width="1.8"/>
+        <text x="170" y="20" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--fg)">🌾 三阶花海梯田 (30×3) + 大风车 + ⑨缇卡 &amp; ⑩云果</text>
+        <text x="170" y="36" text-anchor="middle" font-size="11" fill="var(--muted)">1~3F 跌水渠 + 10×8 棋盘杂交花圃 · 机位 P6</text>
+      </g>
+      <!-- N7 -->
+      <g transform="translate(620,308)">
+        <rect width="155" height="44" rx="10" fill="var(--node-pink)" stroke="#ec4899" stroke-width="1.5"/>
+        <text x="77" y="19" text-anchor="middle" font-size="12" font-weight="700" fill="var(--fg)">⑦ 绵朵莉镜湖花屿</text>
+        <text x="77" y="35" text-anchor="middle" font-size="11" fill="var(--muted)">1F 360° 浮岛 (P5)</text>
+      </g>
+      <!-- N6 -->
+      <g transform="translate(820,308)">
+        <rect width="140" height="44" rx="10" fill="var(--node-amber)" stroke="#ca8a04" stroke-width="1.5"/>
+        <text x="70" y="19" text-anchor="middle" font-size="12" font-weight="700" fill="var(--fg)">⑥ 萨飞里绿洲营</text>
+        <text x="70" y="35" text-anchor="middle" font-size="11" fill="var(--muted)">1F + 8×8 静水湖</text>
+      </g>
+      <!-- BEACH -->
+      <g transform="translate(620,362)">
+        <rect width="340" height="46" rx="10" fill="var(--node-pink)" stroke="#ec4899" stroke-width="1.8"/>
+        <text x="170" y="20" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--fg)">🎬 南湾樱盐沙滩露天星空影院</text>
+        <text x="170" y="36" text-anchor="middle" font-size="11" fill="var(--muted)">区块 J7 · 踩踩音符花廊直达 + 85% 留空赶海滩 · 机位 P7</text>
+      </g>
+    </svg>
+  </div>
+</div>
+
+<div class="table-wrap"><table><thead><tr><th>路线代号</th><th>选用游戏路面材质</th><th>路宽</th><th>铺设坐标走向与视觉定位</th></tr></thead><tbody><tr><td><strong>主环线 ①</strong></td><td><strong>灿烂星石路</strong>（夜晚微光碎星质感）</td><td><code>3</code> 格</td><td>外环包裹中央镜面护城河（<code>X=68..109, Y=52..100</code>），向北双翼直登 <code>7F</code> 自宅与万象馆（<code>X=78</code> / <code>X=99</code>）</td></tr><tr><td><strong>山林线 ②</strong></td><td><strong>公园石板路</strong>（自然青石台阶感）</td><td><code>2~3</code> 格</td><td>西北线（<code>X=43, Y=50..68</code> 登 <code>3F</code> 桃林 → <code>X=28, Y=24..44</code> 登 <code>5F</code> 温泉）；东北线（<code>X=109, Y=34</code> 接伊佐奇双溪林道）</td></tr><tr><td><strong>梯田线 ③</strong></td><td><strong>花野栖居花径路</strong>（自带花瓣镶边）</td><td><code>2</code> 格</td><td>从广场东拱桥直贯 <code>2F</code> 中阶梯田与大风车（<code>X=110..142, Y=76</code>），并由南北脊线（<code>X=122, Y=54..104</code>）串联 <code>1~3F</code> 三阶梯田</td></tr><tr><td><strong>栈道线 ④</strong></td><td><strong>经典木纹砖路</strong>（度假亲水木甲板）</td><td><code>3~9</code> 格</td><td>多杰朗下西沙滩落日栈道（<code>X=11..22, Y=46</code>）、哈佩诺 <code>2F</code> 海岬灯塔甲板（<code>X=18..30, Y=102</code>）、南沙滩露天影院地板（<code>X=80..101, Y=126</code>）</td></tr><tr><td><strong>商业线 ⑤</strong></td><td><strong>井格红砖路</strong>（复古欧式下町风）</td><td><code>3~4</code> 格</td><td>车站迎宾大道（<code>X=33..36, Y=114..125</code>）转入下町步行街（<code>X=31..58, Y=108</code>）及格连商店外摆餐吧广场</td></tr><tr><td><strong>童话线 ⑥</strong></td><td><strong>粉色棋格路 + 蓝色棋格路</strong>（交替拼花）</td><td><code>5</code> 格</td><td>广场南门至南海滩的 <strong>踩踩音符花廊大道</strong>（<code>X=87..91, Y=101..124</code>），以及绵朵莉湖心花屿全岛地面（<code>X=49..60, Y=78..88</code>）</td></tr><tr><td><strong>野趣线 ⑦</strong></td><td><strong>野趣沙土路</strong>（可搭配四季落叶印花）</td><td><code>2</code> 格</td><td>热贝尔一线天矿谷小径（<code>X=57..63, Y=32..52</code>）及萨飞里下沉篝火营地（<code>X=22..35, Y=68..79</code>）</td></tr></tbody></table></div>
+<h3 id="sec-4">2. 全岛 11 座桥梁与 12 处斜坡精确施工表</h3>
+<div class="table-wrap"><table><thead><tr><th>编号</th><th>设施名称</th><th>选用游戏款式</th><th>精确坐标 <code>(X, Y)</code></th><th>尺寸 / 跨层</th><th>连通节点说明</th></tr></thead><tbody><tr><td><code>B1</code></td><td>露卡北星拱桥</td><td><code>公园拱桥</code></td><td><code>(83, 56)</code></td><td><code>2×4</code> · <code>1F</code></td><td>露卡广场北口 ⇄ 北境圣殿中轴登云大道</td></tr><tr><td><code>B2</code></td><td>露卡南星花桥</td><td><code>花野栖居花桥</code></td><td><code>(88, 94)</code></td><td><code>2×3</code> · <code>1F</code></td><td>露卡广场南口 ⇄ 南湾音符花廊 &amp; 沙滩影院</td></tr><tr><td><code>B3</code></td><td>露卡西环木桥</td><td><code>庭院柚木桥</code></td><td><code>(72, 76)</code></td><td><code>3×2</code> · <code>1F</code></td><td>露卡广场西口 ⇄ 镜湖花屿 &amp; 西北山城</td></tr><tr><td><code>B4</code></td><td>露卡东环拱桥</td><td><code>公园拱桥</code></td><td><code>(103, 76)</code></td><td><code>3×2</code> · <code>1F</code></td><td>露卡广场东口 ⇄ 三阶花海梯田 &amp; 大风车</td></tr><tr><td><code>B5</code></td><td><strong>云端裂谷吊桥</strong></td><td><strong><code>简木吊桥</code></strong></td><td><strong><code>(86, 27)</code></strong></td><td><code>7×2</code> · <strong><code>7F</code></strong></td><td><strong>7层高空横跨飞瀑裂谷</strong>：玩家自宅 ⇄ 万象馆</td></tr><tr><td><code>B6</code></td><td>绵朵莉入屿花桥</td><td><code>花野栖居花桥</code></td><td><code>(54, 72)</code></td><td><code>2×4</code> · <code>1F</code></td><td>西环支线 ⇄ 绵朵莉四面环水湖心岛唯一入口</td></tr><tr><td><code>B7</code></td><td>竹涧观瀑木桥</td><td><code>庭院浅木桥</code></td><td><code>(32, 44)</code></td><td><code>3×2</code> · <code>3F</code></td><td>跨越1层竹涧溪谷：蛮蛮桃林院 ⇄ 多杰朗观海台</td></tr><tr><td><code>B8</code></td><td>虫鸣森洲南桥</td><td><code>庭院柚木桥</code></td><td><code>(130, 40)</code></td><td><code>2×3</code> · <code>2F</code></td><td>跨越双溪汇流口进入伊佐奇森林河心洲</td></tr><tr><td><code>B9~B11</code></td><td>三阶梯田水渠桥×3</td><td><code>简木板桥 / 浅木桥</code></td><td><code>(129, 56/78/102)</code></td><td><code>3×2</code> · <code>3/2/1F</code></td><td>分别在 3F/2F/1F 跨越纵向水渠连通缇卡、风车谷、云果</td></tr><tr><td><code>R1</code></td><td>星港灯塔石阶</td><td><code>复古街区石阶</code></td><td><code>(31, 108)</code></td><td><code>3×2</code> · <code>1→2F</code></td><td>下町商业街西端登上哈佩诺 2F 海岬灯塔台</td></tr><tr><td><code>R2</code></td><td>萤石谷口台阶</td><td><code>苍蓝萤石台阶</code></td><td><code>(59, 46)</code></td><td><code>2×3</code> · <code>1→2F</code></td><td>北星环路穿萤石拱门步入热贝尔 U 型矿谷</td></tr><tr><td><code>R3~R4</code></td><td>西北半山双段阶</td><td><code>公园石阶 / 柚木梯</code></td><td><code>(43,55)</code> / <code>(28,30)</code></td><td><code>2×3</code> · <code>1→3→5F</code></td><td><code>R3</code> 登 3F 蛮蛮桃林院，<code>R4</code> 再登 5F 鹤玉温泉汤宿</td></tr><tr><td><code>R5</code></td><td>西海落日草坡</td><td><code>自然草坡</code></td><td><code>(16, 48)</code></td><td><code>3×2</code> · <code>1→3F</code></td><td>多杰朗 3F 观海悬台直下西侧樱盐沙滩躺椅区</td></tr><tr><td><code>R6~R8</code></td><td>自宅主堡登云三阶</td><td><code>公园石阶 ×3</code></td><td><code>(78, 49/41/35)</code></td><td><code>2×3</code> · <code>1→3→5→7F</code></td><td>西北中轴三段仪式感石阶直达 7F 玩家云端主堡</td></tr><tr><td><code>R9</code></td><td>万象圣殿东翼阶</td><td><code>绿意台阶</code></td><td><code>(100, 35)</code></td><td><code>2×3</code> · <code>5→7F</code></td><td>东侧 5F 观云腰台直登 7F 万象馆森罗花园广场</td></tr><tr><td><code>R10</code></td><td>森洲林道草坡</td><td><code>苔绿石坡</code></td><td><code>(115, 34)</code></td><td><code>3×2</code> · <code>1→2F</code></td><td>东星环北延线登上 2F 伊佐奇双溪森林区</td></tr><tr><td><code>R11~R12</code></td><td>三阶梯田花坡木梯</td><td><code>自然草坡 / 浅木梯</code></td><td><code>(122, 89/66)</code></td><td><code>2×3</code> · <code>1→2→3F</code></td><td>串联下阶稻田(<code>1F</code>) → 中阶风车田(<code>2F</code>) → 上阶果园田(<code>3F</code>)</td></tr></tbody></table></div>
+<hr />
+<h2 id="sec-5">三、全星各区域功能、具体家具植物配置与打卡方案</h2>
+<h3 id="sec-6">1. 北境云端圣殿区（<code>7F ~ 10F</code> · 区块 <code>C6~D8</code>）</h3>
+<ul><li><strong>★ 玩家自宅「云端观星主堡」</strong>（屋址 <code>X=75, Y=21</code>，<code>5×5</code>，<strong>第 7 层</strong>；院落 <code>72..85 × 12..35</code>）<ul><li><strong>背后山景</strong>：北侧 <code>Y=12..19</code> 逐级叠至 <strong>第 10 层西雪峰</strong>，栽种 <code>迎客松 ×2</code> 与 <code>白冰凌花 ×6</code>。</li><li><strong>前庭装饰</strong>：嵌入三星小栖地 <strong><code>观星露营地 (8×8)</code></strong>（<code>灿烂星双人椅</code> + <code>灿烂星篝火</code> + <code>灿烂星路灯</code> + <code>灿烂星灯瓶</code> + <code>月球背面球形椅 ×2</code>），屋侧设 <strong><code>裁荷清幽地</code></strong> 露天茶席。</li></ul></li><li><strong>🏛️ 万象馆「森罗飞瀑圣殿」</strong>（馆址 <code>X=98, Y=21</code>，<code>4×6</code>，<strong>第 7 层</strong>；院落 <code>93..108 × 12..35</code>）<ul><li><strong>前庭装饰</strong>：正门对齐 <strong><code>森罗万象地 (8×8)</code></strong>（<code>绿野花园拱门</code> + <code>绿野花园亭</code> + <code>绿野守候植雕 ×2</code> + <code>蓝月季/粉月季 ×4</code>），西崖悬空角设 <strong><code>星空研究地 (6×6)</code></strong>（<code>观穹望远镜</code> + <code>小星球研究仪</code> + <code>神秘学者书桌</code>），馆外两侧点缀 <code>大型生态鱼缸</code> 与 <code>大型生态昆虫缸</code>（注意单区块仅放1~2个生态缸，负荷极稳）。</li></ul></li><li><strong>📷 王牌打卡机位 <code>P1</code>（高空裂谷吊桥 <code>X=89, Y=28</code>）</strong>：人物站在 <code>7F</code> 简木吊桥正中，脚下是 <code>3F</code> 峡谷溪流与直泻中央镜面湖的飞瀑；向北拍双峰夹峙，向南俯拍露卡树全景。</li></ul>
+<hr />
+<h3 id="sec-7">2. 十位友邻独立主题院落（一户一景 · 完整嵌入 10 大友邻专属小栖地）</h3>
+<div class="table-wrap"><table><thead><tr><th>院落与住户</th><th>房屋精确坐标</th><th>院落范围 &amp; 海拔</th><th>专属小栖地（必摆触发）</th><th>进阶造景家具与禾夏植物配置清单</th><th>拍照机位构图建议</th></tr></thead><tbody><tr><td><strong>① 鹤玉</strong><br>松泉叠瀑汤宿</td><td><code>(26, 17)</code><br><code>4×5</code> · <code>C3</code></td><td><code>20..42 × 14..29</code><br><strong>第 5 层</strong>（叠瀑顶）</td><td><strong><code>临水静坐之地 (8×8贴水)</code></strong><br>迎客松+南天竹丛×4+简单藤编蒲团</td><td><code>照雪栖梅温泉池</code>、<code>竹涧流水台</code>、<code>金竹翠影屏风</code>、<code>仙鹤栖梅孤山石</code>、<code>素瓷雪色茶具组</code>；院角点缀 <code>竹子 ×2</code></td><td>夜晚坐进温泉池向南拍：前景热气竹影，远景俯瞰西海星光</td></tr><tr><td><strong>② 蛮蛮</strong><br>桃林演武崖院</td><td><code>(42, 36)</code><br><code>4×5</code> · <code>D4</code></td><td><code>36..49 × 33..50</code><br><strong>第 3 层</strong>（瀑布下）</td><td><strong><code>侠林休憩地 (6×6)</code></strong><br>禾夏花树+裁荷圆桌+三色果米糕</td><td><code>桃林侠风木人桩</code>、<code>桃林侠风梅花桩</code>、<code>侠风武器架</code>、<code>月照鹤栖梅花亭</code>、<code>专业放映机</code>；种 <code>禾夏花树 ×3</code></td><td><strong>机位 <code>P2</code></strong>：梅花桩做前景向北仰拍，5F 鹤玉悬崖飞瀑正好挂在花树后！</td></tr><tr><td><strong>③ 多杰朗</strong><br>暮云观海悬台</td><td><code>(21, 37)</code><br><code>4×5</code> · <code>D3</code></td><td><code>16..30 × 34..53</code><br><strong>第 3 层</strong> + 西沙滩</td><td><strong><code>夕阳入海观赏地 (6×6沙滩)</code></strong><br>条纹沙滩躺椅+拾穗方桌+满满大烩菜</td><td>3F 悬台摆 <code>牧流云制帽箱</code>、<code>牧流云手工桌</code>、<code>牧流云霞布帷幔</code>、<code>拾穗黄昏秋千</code>；草坡直连 <code>X=7,Y=44</code> 西沙滩躺椅</td><td><strong>机位 <code>P3</code></strong>：17:45 坐在悬崖秋千面向正西大海拍落日余晖</td></tr><tr><td><strong>④ 热贝尔</strong><br>萤石一线天矿谷</td><td><code>(58, 28)</code><br><code>4×5</code> · <code>C5/D5</code></td><td><code>55..65 × 26..43</code><br><strong>第 2 层</strong>（三面5F山壁）</td><td><strong><code>稀奇石头鉴赏地 (6×6)</code></strong><br>晶石收藏柜+汽水啵啵灯+龙血树</td><td>谷口 <code>(59,45)</code> 立 <code>苍蓝萤石拱门</code>；谷内摆 <code>苍蓝石中斧摆件</code>、<code>蓝色矿脉沙发</code>、<code>萤雪岩加工台</code>、五色宝石簇</td><td><strong>机位 <code>P4</code></strong>：夜幕下从 4 格宽一线天谷口穿萤石拱门框拍秘境夜光</td></tr><tr><td><strong>⑤ 伊佐奇</strong><br>双溪虫鸣森洲</td><td><code>(129, 26)</code><br><code>4×5</code> · <code>C10/D10</code></td><td><code>121..140 × 24..39</code><br><strong>第 2 层</strong>（双溪夹洲）</td><td><strong><code>大兜丸乐园地 (6×6)</code></strong><br>苹果树+苹果+森野书桌+野风椅</td><td><code>黄金大兜丸雕像</code>、<code>银/铜大兜丸像</code>、<code>野趣犬屋</code>、<code>小型生态昆虫缸</code>；溪边错落种 <code>银杏树 ×2</code>、<code>禾夏花树 ×2</code>（树间留空1格）</td><td>在南溪柚木桥 <code>(130,41)</code> 拍双溪汇流与金秋银杏林间小屋</td></tr><tr><td><strong>⑥ 萨飞里</strong><br>落日下沉绿洲营</td><td><code>(24, 72)</code><br><code>4×5</code> · <code>F3/G3</code></td><td><code>19..40 × 66..83</code><br><strong>第 1 层</strong>（贴绿洲潭）</td><td><strong><code>探险体验露营地 (8×8贴水)</code></strong><br>绿色街心遮阳伞+鱼形沙包+假日躺椅</td><td>组合 <strong><code>篝火派对地</code></strong>（<code>野木大篝火</code>+<code>落日原帐篷</code>+<code>落日原烤鱼架</code>+<code>落日原地图架</code>），外围种 <code>猴面包树 ×2</code>、<code>龙舌兰丛 ×4</code></td><td>夜晚围坐水潭篝火旁弹吉他，拍荒野星空露营聚会</td></tr><tr><td><strong>⑦ 绵朵莉</strong><br>镜湖花屿童话岛</td><td><code>(53, 81)</code><br><code>4×5</code> · <code>G5</code></td><td><code>47..62 × 76..90</code><br><strong>第 1 层</strong>（四面环水岛）</td><td><strong><code>玩偶灵感取材地 (8×8)</code></strong><br>双色风铃草×6+花野摇摇椅+毛绒天空玩偶</td><td><code>毛绒偶憩旅行车</code>、<code>毛绒偶憩玩偶台</code>、<code>花野栖居心愿池</code>、<code>星栖日纪念秋千</code>、<code>缤纷雏菊箱 ×4</code>，全岛铺粉蓝棋格路</td><td><strong>机位 <code>P5</code></strong>：站在北岸花桥头 <code>(55,71)</code> 俯拍整座漂浮在镜湖中央的粉蓝童话岛</td></tr><tr><td><strong>⑧ 哈佩诺</strong><br>星泊灯塔海岬</td><td><code>(21, 103)</code><br><code>4×5</code> · <code>I3</code></td><td><code>16..30 × 97..115</code><br><strong>第 2 层</strong>（海港礁岬）</td><td><strong><code>户外远眺休憩地 (8×8)</code></strong><br>蓝/白百子莲×6+柚木躺椅+五角星灯柱</td><td>木纹甲板上摆 <code>港湾信号氛围灯</code>、<code>假日渔船</code>、<code>假日渔网架</code>、<code>蓝色星球仪</code>、<code>研学望远镜</code></td><td>站在甲板东侧栏杆旁，以车站停泊飞船与蔚蓝南海作远景</td></tr><tr><td><strong>⑨ 缇卡</strong><br>云阶温室果园院</td><td><code>(137, 51)</code><br><code>4×5</code> · <code>E10/F10</code></td><td><code>133..148 × 47..63</code><br><strong>第 3 层</strong>（上阶梯田东）</td><td><strong><code>果蔬杂交试验地 (6×6)</code></strong><br>牛油果树+温室工具桌+蔬菜株×4</td><td><code>温室种植架 ×2</code>、<code>温室育苗架</code>、<code>温室盆栽架</code>、<code>温室龟背竹 ×2</code>、<code>鱼菜共生种植架</code>、<code>芒果树 ×1</code>，隔水渠对望上阶花田</td><td>穿过 <code>B9</code> 水渠小木桥拍森系阳光植物实验室与背后果林</td></tr><tr><td><strong>⑩ 云果</strong><br>竹涧水韵丰年院</td><td><code>(137, 96)</code><br><code>4×5</code> · <code>H10/I10</code></td><td><code>133..148 × 92..111</code><br><strong>第 1 层</strong>（下阶稻田东）</td><td><strong><code>田野悠闲地 (6×6)</code></strong><br>水稻株×4+守耕稻草人+听丰年茶几+收获蔬果堆</td><td><code>得闲八角水井</code>、<code>风静听溪流水车</code>（贴水渠）、<code>收获作物板车</code>、<code>垂藤风铃</code>、<code>竹子 ×2</code>、<code>栀子花丛 ×4</code></td><td>从 <code>1F</code> 稻田埂斜拍溪桥、水车、八角井与竹果草庐，烟火气满分</td></tr></tbody></table></div>
+<hr />
+<h3 id="sec-8">3. <code>30 × 3</code> 三阶花海风车梯田区（<code>1F ~ 3F</code> · 区块 <code>E9 / G9 / I9</code> + <code>G10</code>）</h3>
+<p>为了不让 90 格农田变成单调的“打工菜地”，将其拆分为 <strong>3 阶纵向错落、花带镶边、山泉水渠贯穿的景观梯田</strong>（每阶净耕地 <code>6 × 5 = 30</code> 格，完美支持洒水桶精准模式 <code>2×3</code> 连浇 5 次收工，且单区块负荷仅 <code>~7,150 / 10,000</code>）：</p>
+<pre class="code-block"><code>【单阶景观梯田标准模块（以 2F 中阶梯田 X=115..144, Y=68..82 为例）】
+  X: 115  116──────121  122..123   124..128   129..131   132───────────143
+Y=68 [灯] [🌼绿向日葵花带 6×2🌼]   [花径路]   [草坪花箱]  [💧水渠]   [🌾金秋芦苇丛 + 花树]
+Y=70 [篱] [🌾耕地 6×5 = 30格 🌾]   [花径路]   [稻草人/桶] [💧水渠]   [🎡秋日谷仓地 8×8 ]
+Y=74 [篱] [  (内含2组3×3果王阵) ]   [花径路]   [蔬果板车]  [🌉桥B10]  [ 麦田大风车 + 谷仓 ]
+Y=76 [灯] [🌸花野栖居花径横轴大道 ────────────────────────── 跨桥直达大风车打卡广场 ]</code></pre>
+<ul><li><strong>上阶梯田（<code>3F</code> · <code>X=116, Y=50</code> · <code>6×5</code>）</strong>：北缘镶 <code>白/黄百合花带 (6×2)</code>，专攻 <strong>梦幻/焕彩果王（两组 <code>3×3</code> 同种+混种阵列）</strong>，成熟后不急采摘，直接作为发光景观拍照！</li><li><strong>中阶梯田（<code>2F</code> · <code>X=116, Y=70</code> · <code>6×5</code>）+ 风车谷仓留白广场（<code>G10</code> · <code>X=135, Y=71</code>）</strong>：北缘镶 <code>绿/黄向日葵花带</code>，水渠东岸不建房，专门布置 <strong><code>秋日谷仓地 (8×8)</code></strong>（<code>拾穗丰收谷仓</code> + <code>麦田大风车</code> + <code>巨型作物展雕像</code>）与 <strong><code>梦幻作物园地 (8×8)</code></strong>——<strong>机位 <code>P6</code></strong> 从广场东拱桥一眼望去宛如欧洲童话风车庄园！</li><li><strong>下阶梯田（<code>1F</code> · <code>X=116, Y=95</code> · <code>6×5</code>）</strong>：北缘镶 <code>紫/蓝百子莲花带</code>，连片种植 <strong>禾夏水稻</strong>，水渠边摆 <code>风静听溪流水车</code>，与东岸云果小屋浑然一体。</li></ul>
+<hr />
+<h3 id="sec-9">4. 西南下町商业花街 &amp; 南湾樱盐沙滩露天影院（访客社交核心）</h3>
+<ol><li><strong>车站迎宾港 &amp; 格连下町花街（<code>1F</code> · <code>J3 ~ I5</code>）</strong>：<ul><li>车站正北 <code>(27, 116)</code> 设 <strong><code>车站等待地 (10×10)</code></strong> + <code>印象灯塔</code>（访客下船顺手点赞冲星球热度！）+ <code>见面礼架</code>。</li><li>沿 <code>井格红砖路</code> 向东 10 格即达 <strong>格连商店小屋 (<code>X=46, Y=106</code>, <code>7×7</code>)</strong>：店东侧 <code>(54, 105)</code> 布置三星小栖地 <strong><code>户外餐厅地 (10×10)</code></strong> + <strong><code>小城街角地 (6×6)</code></strong>（<code>旧时街区电线杆</code> + <code>红色复古邮筒</code> + <code>街巷铁艺圆桌</code>），并集成 <code>烹饪台</code>、<code>手工图桌</code> 与 <code>寄售架</code>，兼顾极致街拍颜值与 5 秒清包效率！</li></ul></li><li><strong>南湾踩踩音符花廊 &amp; 樱盐沙滩星空影院（<code>1F</code> 海岸 · <code>I7 ~ J8</code> · 机位 <code>P7</code>）</strong>：<ul><li>从中央广场南门过 <code>B2 花野栖居花桥</code>，铺一条 <code>5</code> 格宽的粉蓝棋格大道直奔南海，中段嵌入 <strong><code>踩踩音符地 (6×6)</code></strong>（<code>音乐地砖哆/唻/咪</code> 连续排列，跑过去会奏响音符！）与两侧对称的 <code>花野栖居拱门</code> + <code>缤纷月季箱</code>。</li><li>大道尽头踏上粉白色的 <strong>樱盐沙滩 (<code>X=83, Y=127</code>)</strong>，在木纹甲板上完整布置三星王牌小栖地 <strong><code>沙滩影院地 (12×12)</code></strong>（<code>星空下露天影院</code> + <code>专业放映机</code> + <code>海岸边爆米花车</code> + <code>海岸边大音响</code> + <code>菇木小圆凳 ×5</code>），西侧辅以 <strong><code>晚灯响沙地 (6×6)</code></strong> 海滩吧台，是邀请好友跨星聚会看电影的绝佳终点站！</li></ul></li></ol>
+<hr />
+<h2 id="sec-10">四、全生态刷新（鱼类 / 昆虫 / 植物杂交 / 矿石防吞砖）v2.0 专项升级</h2>
+<div class="callout callout-important"><div class="callout-title">⚡ v2.0 生态刷新核心升级</div><p><strong>v1 纯造景版的 4 个潜在卡刷新痛点，已在 v2.0 蓝图中全部修复！</strong></p><p>许多拍照岛建容易踩进“满岛挖3~4格宽景观河卡死刷鱼上限”“高山池不够6×6刷不出冷水鱼”“花贴砖种满无法杂交”“树根铺砖每天被蘑菇和土包吃掉地板”四大陷阱。v2.0 在不改动任何一栋院落分隔美学的前提下做了以下精准生态调优：</p></div>
+<h3 id="sec-11">1. 🐟 鱼类刷新：『2格零刷鱼镜面渠』+『四大标准图鉴刷鱼池』</h3>
+<ul><li><strong>核心底层机制</strong>：<ol><li><strong>宽度 <code>&lt; 3</code> 格的水道绝对不刷鱼</strong>；同时全星球鱼类存在<strong>全局同时存活上限</strong>（角色离开水格 <strong><code>&gt;= 13~14</code> 格</strong> 触发刷新）。</li><li><strong>湖泊判定硬门槛</strong>：同高度连片水面必须 <strong><code>&gt;= 6 × 6</code> 格</strong>（<code>1~2F</code> 且无瀑布直落为<strong>平原湖泊</strong>；<strong><code>&gt;= 3F</code> 为高山湖泊</strong>）。</li></ol></li><li><strong>v2.0 水系精准改造</strong>：<ul><li><strong>纯景观水系全部收窄为 <code>2</code> 格宽</strong>（中央内星环镜面渠、绵朵莉护城花渠、三阶梯田跌水细渠、伊佐奇北/西支溪；仅在架桥处做 <code>3</code> 格跨度槽口）——既 100% 保留水面倒影与贴水小栖地触发，又实现 <strong>0 杂鱼偷占配额</strong>！</li><li><strong>全岛定向保留 4 处高产全图鉴刷鱼水域</strong>（外加外圈天然大海与樱盐沙滩赶海带，凑齐全部 5 类水域）：</li></ul></li></ul>
+<div class="table-wrap"><table><thead><tr><th>鱼点编号</th><th>水域生态类型</th><th>精确坐标 &amp; 规格</th><th>海拔</th><th>定向产出鱼类与联动小栖地</th><th><code>14格</code> 快速刷鱼折返路线</th></tr></thead><tbody><tr><td><strong>鱼点 ①</strong></td><td><strong>高山冷水湖泊</strong></td><td><code>X=36..41, Y=17..22</code>（标准 <strong><code>6×6</code></strong>）</td><td><strong><code>5F</code></strong></td><td>金鳟、虹鳟、红鲑、池沼公鱼、樱鳟（鹤玉汤宿东侧）</td><td>钓完沿 <code>R4</code> 木梯下到 <code>3F</code> 蛮蛮院口（距离 <code>18</code> 格）折返即刷</td></tr><tr><td><strong>鱼点 ②</strong></td><td><strong>峡谷瀑布落水潭</strong></td><td><code>X=88..90</code> 瀑布直落 <code>X=86..91, Y=50..54</code>（<strong><code>6×5</code></strong>）</td><td><strong><code>1F</code></strong></td><td>全部瀑布专属鱼类（中轴北星环正北）</td><td>钓完向南走到广场中心露卡树或沿 <code>R6</code> 登 <code>3F</code> 折返即刷</td></tr><tr><td><strong>鱼点 ③</strong></td><td><strong>平原静水大湖</strong></td><td><code>X=34..41, Y=74..81</code>（标准 <strong><code>8×8</code></strong> 无瀑布）</td><td><strong><code>1F</code></strong></td><td>鳇鱼、巨骨舌鱼、鳄雀鳝、银龙鱼、三色锦鲤（萨飞里营地东）</td><td>与绵朵莉花桥头 <code>(55,71)</code> 相距 <code>17</code> 格，两步折返无限刷</td></tr><tr><td><strong>鱼点 ④</strong></td><td><strong>森林活水溪钓湾</strong></td><td><code>X=141..143, Y=24..39</code>（<strong><code>3×16</code></strong> 活水河）</td><td><strong><code>2F</code></strong></td><td>全部平原/低山河鱼 + 岸配 <strong><code>听溪炊火地</code></strong> 特诱 <strong>红纹鳜</strong></td><td>沿伊佐奇甲虫林西侧走一圈（宽 <code>22</code> 格）顺带抓虫+刷鱼双收</td></tr></tbody></table></div>
+<hr />
+<h3 id="sec-12">2. 🦋 昆虫刷新：七大生态栖息地全覆盖（<code>18格</code> 巡捕闭环）</h3>
+<p>万象馆自然馆全部陆生昆虫按地形高低、植被与小栖地定向生成，v2.0 已为每类虫留足<strong>完整未切角草地移动格</strong>：</p>
+<ol><li><strong>低海拔树林甲虫场（<code>2F</code> 伊佐奇双溪森洲 <code>X=121..139, Y=24..39</code>）</strong>：按 <code>3×3</code> 纯草地间距栽种 <strong>8 株果木/银杏/禾夏花树</strong>，并嵌入 <strong><code>树影摇丛地 (6×6)</code></strong>（定向诱刷 <strong>甘薯龟花金虫</strong>）与 <strong><code>大兜丸乐园地</code></strong>，从南桥 <code>B8</code> 跑到西坡 <code>R10</code> 恰好超过 <strong><code>18</code> 格</strong> 刷虫折返线，专刷独角仙、肥角锹甲、帝王彩吉丁等 23 种林栖虫！</li><li><strong>高海拔山地虫林（<code>7F~9F</code> 自宅与万象馆后山 <code>X=73..84 / 93..105, Y=12..19</code>）</strong>：保留无铺装高山草甸与迎客松/杉树，覆盖高海拔专属昆虫与夜间萤火虫。</li><li><strong>花园蝶类 &amp; 收获蚁花圃（<code>2F</code> 风车广场南 <code>X=134..143, Y=79..86</code>）</strong>：真花株种植区 + <strong><code>微风花丛地 (6×6)</code></strong>（6株花相邻，定向诱刷 <strong>收获蚁</strong>）+ 16 种凤蝶/蛱蝶高密刷新。</li><li><strong>滨水蜻蜓带（<code>1F</code> 中央星环四角草岸）</strong>：布置 <strong><code>花丛水影地 (8×8)</code></strong>（定向诱刷 <strong>黄蜻</strong>、天蓝豆娘、霸王叶春蜓）。</li><li><strong>海岸/沙地昆虫与稀有贝类（西/南樱盐沙滩）</strong>：露天影院甲板压缩至 <code>16×6</code>，<strong>保留全岛 85% 以上纯净无遮挡沙滩</strong>，既保证六星步甲、蜣螂与 83 种海岸生物满额刷新，又在哈佩诺海岬南滩嵌入 <strong><code>晚灯响沙地 (6×6)</code></strong> 定向诱刷 <strong>心鸟蛤</strong>！</li></ol>
+<hr />
+<h3 id="sec-13">3. 🌸 植物杂交、野生蘑菇、集中控矿与“防吞砖”铁律</h3>
+<ul><li><strong>新增 <code>10 × 8</code> 棋盘格留空杂交育花圃（<code>G10/H10</code> · <code>X=134..143, Y=79..86</code>）</strong>：<ul><li>花箱家具里的花不能杂交！只有种在<strong>自然草地（或 <code>耕种土路</code>）且相邻留空位</strong>的亲本花，每日浇水（可请友邻/访客帮忙浇水提概率）才会在次日 <code>06:00</code> 刷新出紫/金稀有花色（优先推荐 <code>2×2</code> 留空种紫罗兰与松叶牡丹冲金花换泡泡/染发；<code>3F</code> 上阶果王田四角也种上红/蓝/黄/白四色花株辅助诱导 <strong>焕彩果王</strong>！）。</li></ul></li><li><strong>新增 <code>11 × 6</code> 原生陨星集中控矿 &amp; 滚雪球草甸（<code>C5</code> · <code>X=54..64, Y=18..23</code>，热贝尔矿谷北坡 <code>4F</code>）</strong>：<ul><li><strong>控生成原理</strong>：矿石与冬季雪球（堆雪人必备）严格只刷在<strong>未铺地板、无建筑的空草地/雪地</strong>上。把热贝尔后山留作 66 格纯净原野草坪，每日刷新的矿石会自动集中于此，既契合“宝石小匠矿山”主题拍照，又省去全岛找矿！</li></ul></li><li><strong>两条“防吞地板砖”施工铁律（必看）</strong>：<ol><li><strong>树根 <code>3×3</code> 禁铺硬砖</strong>：树木和竹子旁每天会刷野生蘑菇；若树干紧贴石砖/红砖路，<strong>蘑菇生成时会直接把那格地板砖吞掉</strong>！因此所有乔木周围 <code>1</code> 格务必保留自然草地（或使用 <code>耕种土路</code>）。</li><li><strong>每块 <code>16×16</code> 区块至少留 <code>15</code> 格自然草地花带</strong>：每个区块每日会强制刷出约 <code>1</code> 个呼吸土包（土丘）和 <code>5</code> 株杂草；若整块 <code>16×16</code> 被砖路 100% 封死，土包和杂草会强行顶掉地板砖。本方案所有院落外圈均留有自然草地缓冲带，彻底杜绝吞砖！</li></ol></li></ul>
+      </main>
+    </div>
+  </div>
+
+  <button id="topBtn" class="top-btn" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 回到顶部</button>
+
+  <script>
+    const root = document.documentElement;
+    const saved = localStorage.getItem('hexia_theme');
+    if (saved) root.setAttribute('data-theme', saved);
+    else if (window.matchMedia('(prefers-color-scheme: dark)').matches) root.setAttribute('data-theme', 'dark');
+
+    document.getElementById('themeBtn').addEventListener('click', () => {
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      localStorage.setItem('hexia_theme', next);
+    });
+
+    const topBtn = document.getElementById('topBtn');
+    const headings = Array.from(document.querySelectorAll('.article h2, .article h3'));
+    const tocLinks = new Map(Array.from(document.querySelectorAll('.toc-link')).map(a => [a.getAttribute('href').slice(1), a]));
+
+    function onScroll() {
+      topBtn.classList.toggle('show', window.scrollY > 320);
+      let activeId = headings[0]?.id;
+      for (const h of headings) {
+        if (h.getBoundingClientRect().top <= 120) activeId = h.id;
+      }
+      tocLinks.forEach((el, id) => el.classList.toggle('active', id === activeId));
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  </script>
+</body>
+</html>
