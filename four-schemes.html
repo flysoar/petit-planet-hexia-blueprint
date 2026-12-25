@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>星布谷地 · 星球布局蓝图规划器</title>
+  
+  <style>
+    :root {
+      --background: #f8fafc; --card: #ffffff; --border: #e2e8f0; --card-border: #e2e8f0;
+      --foreground: #0f172a; --muted-foreground: #475569; --primary: #2563eb;
+      --primary-foreground: #ffffff; --secondary: #f1f5f9; --secondary-foreground: #1e293b;
+      --success: #16a34a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120; --card: #111827; --border: #1f2937; --card-border: #1f2937;
+        --foreground: #f8fafc; --muted-foreground: #94a3b8; --primary: #3b82f6;
+        --primary-foreground: #ffffff; --secondary: #1e293b; --secondary-foreground: #e2e8f0;
+        --success: #22c55e;
+      }
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  </style>
+  <script src="https://cdn.tailwindcss.com"></script>
+
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-3 sm:p-5 m-0">
+  <div class="max-w-6xl mx-auto space-y-4">
+    <!-- Header -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-2 py-0.5 text-xs font-semibold rounded-md bg-[var(--primary)] text-[var(--primary-foreground)]">1:1 真实网格</span>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight">《星布谷地》星球全尺寸布局蓝图（4套初期方案）</h1><a href="./index.html" class="ml-2 px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)]">← 返回禾夏·浮光十院终极版</a>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">
+          总画幅 <span class="font-mono">169×140</span> 格（可建草地约 <span class="font-mono">16,340</span> 格） · <span class="font-mono">13×12</span> 负荷区块（<span class="font-mono">16×16</span>/块，上限 <span class="font-mono">10,000</span>） · 海拔 <span class="font-mono">1~10</span> 层（地面1层 + 最高9层山体）
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2 text-xs">
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border)] cursor-pointer select-none">
+          <input id="togChunks" type="checkbox" checked class="accent-[var(--primary)]" />
+          <span>区块网格 (A1~L13)</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border)] cursor-pointer select-none">
+          <input id="togRoutes" type="checkbox" checked class="accent-[var(--primary)]" />
+          <span>主干道/桥梁动线</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border)] cursor-pointer select-none">
+          <input id="togLabels" type="checkbox" checked class="accent-[var(--primary)]" />
+          <span>建筑标签</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Scheme Tabs -->
+    <div id="schemeTabs" class="flex gap-2 overflow-x-auto whitespace-nowrap pb-1"></div>
+
+    <!-- Main Grid: Map Canvas + Inspector -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left: Canvas Card -->
+      <div class="lg:col-span-8 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="schemeTitle" class="text-sm sm:text-base font-bold"></h2>
+            <p id="schemeSubtitle" class="text-xs text-[var(--muted-foreground)]"></p>
+          </div>
+          <span id="maxPeakBadge" class="text-xs font-mono px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)]"></span>
+        </div>
+
+        <div class="relative w-full overflow-x-auto rounded-lg border border-[var(--border)]">
+          <canvas id="planetCanvas" class="w-full block cursor-pointer" style="aspect-ratio: 169 / 146;"></canvas>
+        </div>
+
+        <!-- Legend Strip -->
+        <div class="pt-1 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm inline-block" style="background:#cbd5e1;border:1px solid #64748b"></span>固定地标(广场/车站)</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm inline-block" style="background:#f97316"></span>格连商店(7×7)</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm inline-block" style="background:#0ea5e9"></span>万象馆(4×6)</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm inline-block" style="background:#ec4899"></span>玩家自宅(5×5)</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm inline-block" style="background:#eab308"></span>30×3田地(6×5×3)</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm inline-block" style="background:#8b5cf6"></span>10友邻小屋(4×5)</span>
+          </div>
+          <div class="flex items-center gap-1 text-[var(--muted-foreground)]">
+            <span>海拔1层</span>
+            <span class="w-2.5 h-2.5 rounded-xs inline-block" style="background:#b1e291"></span>
+            <span class="w-2.5 h-2.5 rounded-xs inline-block" style="background:#79c440"></span>
+            <span class="w-2.5 h-2.5 rounded-xs inline-block" style="background:#4ca42a"></span>
+            <span class="w-2.5 h-2.5 rounded-xs inline-block" style="background:#298c19"></span>
+            <span class="w-2.5 h-2.5 rounded-xs inline-block" style="background:#0e640d"></span>
+            <span>10层</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Details & Load Inspector -->
+      <div class="lg:col-span-4 space-y-3">
+        <!-- Selected Object Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">点选详情检查器</span>
+            <span id="selChunkTag" class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">点击地图建筑</span>
+          </div>
+          <div id="selTitle" class="text-sm font-bold">点击左侧蓝图中的任意建筑或农田</div>
+          <div id="selMeta" class="grid grid-cols-2 gap-2 text-xs"></div>
+          <p id="selDesc" class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            可查看精确坐标 (x, y)、所在 16×16 负荷区块、占地尺寸、海拔层高及造景搭配建议。
+          </p>
+        </div>
+
+        <!-- Scheme Highlights Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">方案设计亮点与负荷校验</div>
+          <ul id="schemeBullets" class="space-y-1.5 text-xs leading-relaxed"></ul>
+          <div class="pt-2 border-t border-[var(--border)] space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[var(--muted-foreground)]">最高农田区块负荷预估</span>
+              <span id="peakLoadText" class="font-mono font-semibold">6,250 / 10,000 (安全)</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[var(--secondary)] overflow-hidden">
+              <div id="peakLoadBar" class="h-full rounded-full transition-all" style="width:62.5%;background:var(--success)"></div>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              注：90格作物总负荷达 <span class="font-mono">18,000</span>（200/格），本方案拆为 3 个跨区块的 30 格田阵，单区块均控制在 <span class="font-mono">65%</span> 以下。
+            </p>
+          </div>
+        </div>
+
+        <!-- Quick Object Directory -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">核心设施快速定位（点击高亮）</div>
+          <div id="quickList" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Authentic 169x140 Hexia/Tafa planet zone RLE (0=sea, 1=beach, 2=grass, 4=shore_rim)
+    const RLE_DATA = "5:0,10:1,158:0,14:1,155:0,140:1,4:0,18:1,6:0,164:1,5:0,165:1,4:0,19:1,6:4,7:1,13:4,7:1,7:4,4:1,4:4,6:1,5:4,29:1,8:4,12:1,4:4,34:1,4:0,15:1,5:4,4:2,9:4,11:2,9:4,5:2,6:4,2:2,8:4,3:2,5:4,5:1,9:4,11:1,1:4,6:2,14:4,2:2,20:4,16:1,3:0,14:1,2:4,65:2,7:4,7:2,13:4,41:2,2:4,15:1,2:0,14:1,2:4,135:2,3:4,13:1,3:0,13:1,1:4,138:2,1:4,13:1,3:0,13:1,1:4,138:2,1:4,13:1,3:0,13:1,1:4,138:2,1:4,13:1,2:0,14:1,1:4,138:2,1:4,13:1,2:0,14:1,1:4,138:2,1:4,13:1,2:0,14:1,1:4,138:2,1:4,13:1,2:0,14:1,1:4,138:2,1:4,13:1,2:0,14:1,1:4,138:2,1:4,13:1,2:0,14:1,1:4,138:2,1:4,13:1,3:0,13:1,1:4,138:2,1:4,13:1,3:0,13:1,1:4,138:2,1:4,13:1,3:0,13:1,1:4,138:2,1:4,12:1,4:0,13:1,1:4,137:2,2:4,11:1,6:0,12:1,1:4,137:2,1:4,12:1,6:0,11:1,2:4,137:2,1:4,12:1,7:0,10:1,1:4,138:2,1:4,12:1,7:0,10:1,1:4,138:2,1:4,11:1,9:0,9:1,1:4,138:2,1:4,11:1,9:0,9:1,1:4,138:2,1:4,11:1,9:0,9:1,1:4,138:2,2:4,10:1,9:0,8:1,2:4,139:2,1:4,10:1,9:0,8:1,1:4,140:2,1:4,10:1,9:0,8:1,1:4,140:2,1:4,10:1,10:0,7:1,1:4,140:2,1:4,10:1,10:0,7:1,1:4,139:2,2:4,10:1,10:0,7:1,1:4,139:2,1:4,11:1,9:0,8:1,1:4,138:2,2:4,11:1,9:0,8:1,1:4,138:2,1:4,12:1,9:0,8:1,1:4,138:2,1:4,12:1,8:0,9:1,1:4,138:2,1:4,12:1,8:0,9:1,1:4,138:2,1:4,11:1,9:0,9:1,1:4,138:2,1:4,10:1,9:0,10:1,1:4,138:2,1:4,10:1,9:0,10:1,1:4,138:2,1:4,10:1,8:0,11:1,1:4,138:2,1:4,10:1,8:0,11:1,1:4,138:2,2:4,8:1,9:0,11:1,1:4,139:2,1:4,8:1,9:0,11:1,2:4,138:2,1:4,7:1,10:0,12:1,1:4,138:2,1:4,7:1,10:0,12:1,1:4,138:2,1:4,7:1,9:0,13:1,1:4,137:2,2:4,7:1,9:0,13:1,1:4,137:2,1:4,9:1,8:0,13:1,1:4,137:2,1:4,8:1,9:0,13:1,1:4,137:2,1:4,8:1,9:0,13:1,1:4,137:2,1:4,8:1,9:0,13:1,1:4,137:2,1:4,8:1,9:0,13:1,1:4,137:2,1:4,8:1,10:0,12:1,1:4,137:2,1:4,9:1,9:0,12:1,1:4,137:2,1:4,9:1,9:0,11:1,2:4,137:2,1:4,9:1,9:0,11:1,1:4,137:2,2:4,9:1,10:0,9:1,2:4,137:2,1:4,11:1,9:0,9:1,1:4,138:2,1:4,11:1,10:0,8:1,1:4,138:2,1:4,11:1,10:0,8:1,1:4,138:2,1:4,11:1,10:0,8:1,1:4,138:2,1:4,11:1,10:0,8:1,1:4,138:2,1:4,11:1,10:0,8:1,1:4,138:2,1:4,11:1,10:0,8:1,1:4,138:2,1:4,11:1,10:0,8:1,1:4,138:2,1:4,12:1,9:0,8:1,1:4,138:2,1:4,13:1,8:0,8:1,1:4,138:2,1:4,13:1,8:0,7:1,2:4,138:2,1:4,13:1,8:0,7:1,1:4,139:2,1:4,12:1,9:0,7:1,1:4,139:2,2:4,11:1,9:0,7:1,1:4,140:2,1:4,12:1,8:0,7:1,1:4,140:2,1:4,12:1,8:0,7:1,1:4,140:2,1:4,12:1,8:0,7:1,1:4,140:2,1:4,12:1,8:0,7:1,1:4,140:2,1:4,12:1,8:0,7:1,2:4,139:2,1:4,11:1,9:0,8:1,1:4,139:2,1:4,11:1,9:0,8:1,1:4,139:2,1:4,11:1,9:0,8:1,1:4,139:2,1:4,10:1,9:0,9:1,1:4,139:2,2:4,9:1,9:0,9:1,1:4,140:2,1:4,8:1,10:0,9:1,1:4,140:2,1:4,8:1,10:0,9:1,1:4,140:2,1:4,8:1,10:0,9:1,1:4,140:2,1:4,8:1,10:0,9:1,1:4,140:2,1:4,8:1,10:0,9:1,1:4,140:2,1:4,8:1,9:0,9:1,2:4,139:2,2:4,8:1,9:0,9:1,1:4,140:2,1:4,9:1,9:0,9:1,1:4,140:2,1:4,8:1,10:0,9:1,1:4,140:2,1:4,8:1,10:0,9:1,1:4,140:2,1:4,9:1,9:0,9:1,1:4,140:2,1:4,8:1,10:0,9:1,1:4,140:2,1:4,7:1,11:0,9:1,2:4,139:2,1:4,7:1,11:0,10:1,1:4,139:2,1:4,7:1,11:0,10:1,1:4,139:2,1:4,7:1,11:0,10:1,1:4,139:2,1:4,8:1,9:0,11:1,1:4,139:2,2:4,7:1,9:0,11:1,1:4,140:2,1:4,7:1,9:0,11:1,1:4,140:2,1:4,7:1,9:0,11:1,1:4,140:2,1:4,7:1,9:0,11:1,1:4,140:2,1:4,7:1,9:0,11:1,1:4,140:2,1:4,7:1,9:0,11:1,1:4,140:2,1:4,7:1,8:0,12:1,1:4,140:2,1:4,7:1,8:0,12:1,1:4,140:2,1:4,7:1,8:0,12:1,1:4,139:2,2:4,8:1,7:0,12:1,1:4,139:2,1:4,9:1,6:0,13:1,1:4,139:2,1:4,9:1,6:0,12:1,2:4,139:2,1:4,10:1,6:0,11:1,1:4,140:2,1:4,9:1,7:0,11:1,1:4,140:2,1:4,9:1,7:0,11:1,1:4,140:2,1:4,9:1,7:0,11:1,1:4,140:2,1:4,9:1,7:0,11:1,1:4,140:2,1:4,9:1,7:0,11:1,2:4,139:2,1:4,10:1,6:0,12:1,1:4,139:2,1:4,10:1,6:0,12:1,1:4,139:2,1:4,10:1,7:0,11:1,2:4,138:2,1:4,10:1,7:0,12:1,7:4,3:2,7:4,5:2,4:4,113:2,1:4,11:1,6:0,18:1,5:4,5:1,7:4,2:1,14:4,5:2,20:4,9:2,10:4,56:2,1:4,11:1,6:0,50:1,7:4,18:1,11:4,8:1,8:4,48:2,2:4,9:1,9:0,100:1,13:4,8:2,20:4,5:2,4:4,10:1,9:0,112:1,10:4,18:1,7:4,13:1,10:0,158:1,11:0,157:1,12:0,156:1,13:0,156:1,13:0,155:1,14:0,154:1,15:0,153:1,24:0,24:1,14:0,104:1,28:0,19:1,23:0,39:1,19:0,39:1,31:0,16:1,29:0,30:1,30:0,32:1,34:0,10:1,39:0,1:1,14:0,4:1,46:0,21:1,153:0,2:1,2:0,2:1,2:0,4:1,22:0";
+
+    const MAP_W = 169;
+    const MAP_H = 140;
+    const VIEW_H = 146; // Extra 6 rows at bottom so Station pier (y=133.5..145) shows nicely
+    const CHUNK_OX = -15;
+    const CHUNK_OY = -23;
+    const CHUNK_SIZE = 16;
+
+    // Decode RLE
+    const baseZones = new Uint8Array(MAP_W * MAP_H);
+    (function decodeRLE() {
+      const parts = RLE_DATA.split(',');
+      let idx = 0;
+      for (let i = 0; i < parts.length; i++) {
+        const [cntStr, valStr] = parts[i].split(':');
+        const cnt = parseInt(cntStr, 10);
+        const val = parseInt(valStr, 10);
+        for (let k = 0; k < cnt && idx < baseZones.length; k++) {
+          baseZones[idx++] = val;
+        }
+      }
+    })();
+
+    // Game authentic elevation palette (Layer 1 to Layer 10)
+    const LAYER_COLORS = [
+      '#b1e291', // L1 (Ground)
+      '#A3D070', // L2
+      '#93c956', // L3
+      '#79c440', // L4
+      '#5cb837', // L5
+      '#4ca42a', // L6
+      '#3e941d', // L7
+      '#298c19', // L8
+      '#1b7511', // L9
+      '#0e640d'  // L10 (Peak)
+    ];
+
+    function chunkOf(x, y) {
+      const cx = Math.floor((x - CHUNK_OX) / CHUNK_SIZE);
+      const cy = Math.floor((y - CHUNK_OY) / CHUNK_SIZE);
+      return String.fromCharCode(65 + Math.max(0, Math.min(25, cy))) + (cx + 1);
+    }
+
+    const FIXED_LANDMARKS = [
+      {
+        id: 'plaza', kind: 'landmark', label: '露卡树·友邻中心广场', short: '广场/露卡树',
+        x: 79, y: 64, w: 20, h: 27, layer: 1, load: 0,
+        desc: '【系统固定地标】占地 20×27 格（北侧大厅与气象钟塔 11×8，南侧石砖广场），横跨 F6~H8 区块，中轴线位于 X=89。不可移动，是全星球的视觉与动线锚点。'
+      },
+      {
+        id: 'station', kind: 'landmark', label: '车站 · 星海码头', short: '车站码头',
+        x: 26.5, y: 126, w: 16, h: 19, layer: 1, load: 0,
+        desc: '【系统固定地标】预留框 16×20 格，位于西南海岸 J3/K4 区块。星海旅行出航与好友登岛拜访均由此进出，周边最适合布置迎宾大道或格连商店。'
+      }
+    ];
+
+    const SCHEMES = [
+      {
+        id: 'ring',
+        tab: '方案一：星环水城·云端万象',
+        title: '方案一：【星环水城 · 云端万象】',
+        subtitle: '同心星轨运河 + 正北10层双瀑万象圣殿 + 东翼三阶梯田 + 西南迎宾商港',
+        peakBadge: '最高海拔：第 10 层（双子雪峰）',
+        peakLoad: 6450,
+        bullets: [
+          '🌊 <b>内星环运河</b>：环绕中央露卡树广场开凿 4 格宽护城星河，四方架设 2×4 拱桥十字贯通，水景倒影极美。',
+          '🏔️ <b>10层双瀑万象圣殿</b>：正北阶梯式抬升（1→3→6→7→10层，严格遵循每3层缩进1圈规则），万象馆居第7层中央，两侧双瀑布直落星环河。',
+          '🌾 <b>东翼三阶新月梯田</b>：30×3 田地拆为 E9(3层)、F9(2层)、G9(1层) 三块 6×5 农田，单次6格精准浇水5下即满，单区块负荷仅 ~6,450/10,000。',
+          '🏡 <b>十星聚落</b>：西翼2层林野台6户双排错落带独立庭院 + 东南1层临海花语湾4户面朝沙滩。'
+        ],
+        terraces: [
+          { x: 52, y: 10, w: 66, h: 42, layer: 3 },
+          { x: 56, y: 12, w: 58, h: 32, layer: 6 },
+          { x: 72, y: 12, w: 34, h: 24, layer: 7 },
+          { x: 75, y: 13, w: 10, h: 10, layer: 10 },
+          { x: 93, y: 13, w: 10, h: 10, layer: 10 },
+          { x: 118, y: 40, w: 28, h: 18, layer: 3 },
+          { x: 118, y: 60, w: 28, h: 18, layer: 2 },
+          { x: 18, y: 26, w: 28, h: 58, layer: 2 }
+        ],
+        water: [
+          { x: 71, y: 56, w: 36, h: 4 },
+          { x: 71, y: 95, w: 36, h: 4 },
+          { x: 71, y: 56, w: 4, h: 43 },
+          { x: 103, y: 56, w: 4, h: 43 },
+          { x: 81, y: 23, w: 3, h: 33, wf: true },
+          { x: 94, y: 23, w: 3, h: 33, wf: true },
+          { x: 113, y: 42, w: 3, h: 54 }
+        ],
+        routes: [
+          [[34, 125], [48, 111], [71, 77]],
+          [[89, 64], [89, 32]],
+          [[99, 77], [124, 77], [124, 49]],
+          [[71, 77], [32, 77], [32, 32]],
+          [[89, 91], [89, 108], [126, 108]]
+        ],
+        objects: [
+          { id: 'museum', kind: 'museum', label: '万象馆（博物馆）', short: '万象馆', x: 87, y: 26, w: 4, h: 6, layer: 7, load: 575, desc: '坐落于正北第 7 层圣殿台地中央（X=87, Y=26），背后第 10 层双子主峰环抱，左右双叠瀑顺流而下，馆前可布置大型生态缸与观星望远镜。' },
+          { id: 'shop', kind: 'shop', label: '格连商店小屋', short: '格连商店', x: 45, y: 104, w: 7, h: 7, layer: 1, load: 725, desc: '位于西南迎宾大道核心（I4 区块），距离车站仅十余格。建议紧邻摆放户外烹饪台(400)、手工图桌(225)与售货架，方便好友登岛交易与自己清包卖菜。' },
+          { id: 'myhouse', kind: 'myhouse', label: '玩家自宅（温馨小别墅）', short: '玩家自宅', x: 61, y: 24, w: 5, h: 5, layer: 6, load: 500, desc: '位于第 6 层伴星观景台（D5 区块），远离喧嚣但有石阶直通广场，推门即俯瞰双子瀑布与中央露卡树。' },
+          { id: 'farm1', kind: 'farm', label: '北阶梯田（30格 · 6×5）', short: '田地①(30)', x: 126, y: 46, w: 6, h: 5, layer: 3, load: 6250, desc: '第 1 组 30 格耕地（6×5 阵列，位于 E9 区块 3 层）。配 1 个守耕稻草人(250负荷)，专门培育 3×3 梦幻/焕彩果王阵列；单区块总负荷约 6,250/10,000。' },
+          { id: 'farm2', kind: 'farm', label: '中阶梯田（30格 · 6×5）', short: '田地②(30)', x: 126, y: 66, w: 6, h: 5, layer: 2, load: 6250, desc: '第 2 组 30 格耕地（6×5 阵列，位于 F9 区块 2 层）。适合同种连片刷丰硕作物，精准洒水桶一次覆盖 6 格，5 下即可浇完。' },
+          { id: 'farm3', kind: 'farm', label: '南阶梯田（30格 · 6×5）', short: '田地③(30)', x: 126, y: 86, w: 6, h: 5, layer: 1, load: 6250, desc: '第 3 组 30 格耕地（6×5 阵列，位于 G9/H9 区块 1 层）。适合混种刷奇异作物或日常单日速熟经济作物。' },
+          { id: 'n1', kind: 'neighbor', label: '友邻① 鹤玉（松间四时小屋）', short: '①鹤玉', x: 22, y: 30, w: 4, h: 5, layer: 2, load: 600, desc: '西翼林野坊北首（2层），院内搭配照雪栖梅温泉池与松竹假山。' },
+          { id: 'n2', kind: 'neighbor', label: '友邻② 蛮蛮（桃穗侠舍小屋）', short: '②蛮蛮', x: 36, y: 30, w: 4, h: 5, layer: 2, load: 600, desc: '西翼林野坊（2层），院内可摆桃林侠风木人桩与梅花桩。' },
+          { id: 'n3', kind: 'neighbor', label: '友邻③ 多杰朗（高原雅舟小屋）', short: '③多杰朗', x: 22, y: 48, w: 4, h: 5, layer: 2, load: 600, desc: '西翼林野坊中段（2层），配牧流云制帽箱与霞布帷幔。' },
+          { id: 'n4', kind: 'neighbor', label: '友邻④ 热贝尔（萤石旷野小屋）', short: '④热贝尔', x: 36, y: 48, w: 4, h: 5, layer: 2, load: 600, desc: '西翼林野坊中段（2层），配苍蓝萤石拱门与矿脉装饰。' },
+          { id: 'n5', kind: 'neighbor', label: '友邻⑤ 伊佐奇（虫鸣自然小屋）', short: '⑤伊佐奇', x: 22, y: 66, w: 4, h: 5, layer: 2, load: 600, desc: '西翼林野坊南段（2层），配野趣犬屋与黄金大兜丸雕像。' },
+          { id: 'n6', kind: 'neighbor', label: '友邻⑥ 萨飞里（原野落日小屋）', short: '⑥萨飞里', x: 36, y: 66, w: 4, h: 5, layer: 2, load: 600, desc: '西翼林野坊南段（2层），配落日原帐篷与烤鱼篝火。' },
+          { id: 'n7', kind: 'neighbor', label: '友邻⑦ 绵朵莉（毛绒小息小屋）', short: '⑦绵朵莉', x: 76, y: 106, w: 4, h: 5, layer: 1, load: 600, desc: '南湾晴海花语区（1层），配毛绒偶憩旅行车与缤纷花箱。' },
+          { id: 'n8', kind: 'neighbor', label: '友邻⑧ 纳蕾娜（澜音小屋）', short: '⑧纳蕾娜', x: 92, y: 106, w: 4, h: 5, layer: 1, load: 600, desc: '南湾晴海花语区（1层临海），配海浪砖路与露天音乐谱架。' },
+          { id: 'n9', kind: 'neighbor', label: '友邻⑨ 哈佩诺（星泊港湾小屋）', short: '⑨哈佩诺', x: 108, y: 106, w: 4, h: 5, layer: 1, load: 600, desc: '南湾晴海花语区（1层），配港湾信号灯与假日渔船装饰。' },
+          { id: 'n10', kind: 'neighbor', label: '友邻⑩ 云果/缇卡（竹果丰年小屋）', short: '⑩云果', x: 126, y: 106, w: 4, h: 5, layer: 1, load: 600, desc: '东南梯田农庄旁（1层），紧靠南阶梯田，打造温馨守田农舍。' }
+        ]
+      },
+      {
+        id: 'islands',
+        tab: '方案二：浮岛威尼斯·星海七屿',
+        title: '方案二：【浮岛威尼斯 · 星海七屿】',
+        subtitle: '28%水域群岛水乡 + 北部14格循环刷鱼场 + 五座双拼友邻花屿 + 品字农庄洲',
+        peakBadge: '最高海拔：第 8 层（悬瀑鱼场主峰）',
+        peakLoad: 6250,
+        bullets: [
+          '🏝️ <b>七岛水网架构</b>：纵横主航道将大陆切分为 7 大生态浮岛群，8 座拱桥/花桥串联，彻底告别平地堆砌感，且水道天然隔离各区块负荷。',
+          '🎣 <b>内置14格循环生态鱼场</b>：正北万象馆外围环绕 14×14 标准回环水道（兼容瀑布鱼/高山湖鱼/河鱼刷新距离机制），绕馆顺时针散步即可无限刷鱼！',
+          '🏘️ <b>五屿十邻双拼水乡</b>：10 位友邻按主题两两结对住在 5 座临水小岛上，家家推窗见河、自带私家小桥与亲水栈道。',
+          '🌾 <b>三联品字丰收洲</b>：东部十字水渠切出 3 座独立农田小洲，各置 30 格（6×5）耕地，中央配大风车与谷仓。'
+        ],
+        terraces: [
+          { x: 20, y: 14, w: 30, h: 32, layer: 3 },
+          { x: 73, y: 21, w: 26, h: 26, layer: 4 },
+          { x: 78, y: 22, w: 16, h: 11, layer: 8 },
+          { x: 118, y: 14, w: 30, h: 34, layer: 2 },
+          { x: 18, y: 58, w: 34, h: 15, layer: 2 }
+        ],
+        water: [
+          { x: 54, y: 9, w: 5, h: 113 },
+          { x: 111, y: 9, w: 5, h: 113 },
+          { x: 15, y: 52, w: 138, h: 5 },
+          { x: 15, y: 96, w: 138, h: 5 },
+          { x: 15, y: 74, w: 39, h: 3 },
+          { x: 116, y: 74, w: 36, h: 3 },
+          { x: 133, y: 57, w: 3, h: 39 },
+          { x: 67, y: 15, w: 38, h: 3 },
+          { x: 67, y: 15, w: 3, h: 37, wf: true },
+          { x: 102, y: 15, w: 3, h: 37, wf: true }
+        ],
+        routes: [
+          [[34, 125], [36, 108], [36, 86], [36, 65], [35, 32]],
+          [[36, 108], [72, 108], [130, 108]],
+          [[50, 77], [79, 77]],
+          [[89, 64], [86, 42]],
+          [[99, 77], [126, 77], [133, 35]]
+        ],
+        objects: [
+          { id: 'museum', kind: 'museum', label: '万象馆（悬瀑鱼场岛）', short: '万象馆', x: 84, y: 36, w: 4, h: 6, layer: 4, load: 575, desc: '居于北部第 4 层悬瀑岛核心，后靠第 8 层高山瀑布源头；外圈恰好构成边长 14 格以上的循环刷鱼水道，捐鱼与刷钱一气呵成！' },
+          { id: 'shop', kind: 'shop', label: '格连商店小屋（星港岛）', short: '格连商店', x: 33, y: 106, w: 7, h: 7, layer: 1, load: 725, desc: '独占西南星港迎宾岛（I4 区块），车站码头正北直达，岛上可布置水岸露天咖啡厅与夜市摊位。' },
+          { id: 'myhouse', kind: 'myhouse', label: '玩家自宅（云栖私家岛）', short: '玩家自宅', x: 32, y: 26, w: 5, h: 5, layer: 3, load: 500, desc: '独占西北角第 3 层私家浮岛（C4/D4），四面环水，仅由一座花桥进出，尽享静谧星空。' },
+          { id: 'farm1', kind: 'farm', label: '一号花果农洲（30格 · 6×5）', short: '田地①(30)', x: 130, y: 28, w: 6, h: 5, layer: 2, load: 6250, desc: '东北第 2 层阳光农洲（D10 区块），水渠环绕，周围可点缀低负荷花卉草坪。' },
+          { id: 'farm2', kind: 'farm', label: '二号水乡农洲（30格 · 6×5）', short: '田地②(30)', x: 121, y: 62, w: 6, h: 5, layer: 1, load: 6250, desc: '东中部左上农洲（F9 区块 1 层），紧邻中央露卡树东桥出口，日常收菜极近。' },
+          { id: 'farm3', kind: 'farm', label: '三号风车农洲（30格 · 6×5）', short: '田地③(30)', x: 139, y: 80, w: 6, h: 5, layer: 1, load: 6250, desc: '东中部右下农洲（G10 区块 1 层），配麦田大风车与丰收谷仓。' },
+          { id: 'n1', kind: 'neighbor', label: '友邻① 鹤玉（竹泉武林岛）', short: '①鹤玉', x: 23, y: 62, w: 4, h: 5, layer: 2, load: 600, desc: '西岸一号水屿（2层），与蛮蛮共居东方风情浮岛。' },
+          { id: 'n2', kind: 'neighbor', label: '友邻② 蛮蛮（竹泉武林岛）', short: '②蛮蛮', x: 39, y: 62, w: 4, h: 5, layer: 2, load: 600, desc: '西岸一号水屿（2层），临水设习武露台。' },
+          { id: 'n3', kind: 'neighbor', label: '友邻③ 绵朵莉（云绒织梦岛）', short: '③绵朵莉', x: 23, y: 82, w: 4, h: 5, layer: 1, load: 600, desc: '西岸二号水屿（1层），与多杰朗共居手作工坊岛。' },
+          { id: 'n4', kind: 'neighbor', label: '友邻④ 多杰朗（云绒织梦岛）', short: '④多杰朗', x: 39, y: 82, w: 4, h: 5, layer: 1, load: 600, desc: '西岸二号水屿（1层），布艺与玩偶主题水岸花园。' },
+          { id: 'n5', kind: 'neighbor', label: '友邻⑤ 哈佩诺（星海潮音岛）', short: '⑤哈佩诺', x: 63, y: 106, w: 4, h: 5, layer: 1, load: 600, desc: '南湾三号沙洲岛（1层），面朝南海与车站航道。' },
+          { id: 'n6', kind: 'neighbor', label: '友邻⑥ 纳蕾娜（星海潮音岛）', short: '⑥纳蕾娜', x: 77, y: 106, w: 4, h: 5, layer: 1, load: 600, desc: '南湾三号沙洲岛（1层），临海音乐花园。' },
+          { id: 'n7', kind: 'neighbor', label: '友邻⑦ 热贝尔（萤石荒野岛）', short: '⑦热贝尔', x: 92, y: 106, w: 4, h: 5, layer: 1, load: 600, desc: '南湾四号水屿（1层），奇石与多肉景观岛。' },
+          { id: 'n8', kind: 'neighbor', label: '友邻⑧ 萨飞里（萤石荒野岛）', short: '⑧萨飞里', x: 102, y: 106, w: 4, h: 5, layer: 1, load: 600, desc: '南湾四号水屿（1层），探险露营水岸。' },
+          { id: 'n9', kind: 'neighbor', label: '友邻⑨ 云果（果香虫鸣岛）', short: '⑨云果', x: 122, y: 106, w: 4, h: 5, layer: 1, load: 600, desc: '东南五号田园岛（1层），过桥即达三联丰收农洲。' },
+          { id: 'n10', kind: 'neighbor', label: '友邻⑩ 缇卡/伊佐奇（果香虫鸣岛）', short: '⑩缇卡', x: 138, y: 106, w: 4, h: 5, layer: 1, load: 600, desc: '东南五号田园岛（1层），果树苗圃与温室花房。' }
+        ]
+      },
+      {
+        id: 'astrolabe',
+        tab: '方案三：天文星盘·十二宫日晷',
+        title: '方案三：【天文星盘 · 十二宫日晷】',
+        subtitle: 'X=89 黄金中轴绝对对称 + 10层北极晷针王座 + 左右十曜弧列 + 南翼三阳田阵',
+        peakBadge: '最高海拔：第 10 层（北极晷针塔）',
+        peakLoad: 6350,
+        bullets: [
+          '🧭 <b>大地图强迫症神作</b>：严格以露卡树广场中心轴（X=89）左右像素级镜像对称！打开 M 键俯瞰如同一座精密运转的星际日晷。',
+          '👑 <b>北极晷针中轴</b>：12点钟方向由 3→6→9→10 层逐级收分登顶，玩家自宅稳居第 6 层中轴王座，商店与万象馆分立左右第 2 层日月双翼台。',
+          '✨ <b>十曜拱月星宿环</b>：左右外弧各等距排布 5 栋友邻小屋（L1~L5 与 R1~R5 坐标完全镜像），每户配四色棋格路星座徽记庭院。',
+          '☀️ <b>南翼三辉太阳田</b>：广场正南沿海岸平铺左、中、右三座 6×5 黄金农田矩阵，分属 I5、I7、I9 区块，对称工整且负荷极度均衡。'
+        ],
+        terraces: [
+          { x: 69, y: 10, w: 40, h: 42, layer: 3 },
+          { x: 74, y: 12, w: 30, h: 28, layer: 6 },
+          { x: 79, y: 13, w: 20, h: 14, layer: 9 },
+          { x: 85, y: 14, w: 8, h: 8, layer: 10 },
+          { x: 46, y: 44, w: 20, h: 18, layer: 2 },
+          { x: 112, y: 44, w: 20, h: 18, layer: 2 },
+          { x: 24, y: 20, w: 20, h: 78, layer: 2 },
+          { x: 134, y: 20, w: 18, h: 78, layer: 2 }
+        ],
+        water: [
+          { x: 68, y: 54, w: 17, h: 5, wf: true },
+          { x: 93, y: 54, w: 17, h: 5, wf: true },
+          { x: 63, y: 64, w: 4, h: 27 },
+          { x: 111, y: 64, w: 4, h: 27 }
+        ],
+        routes: [
+          [[89, 104], [89, 91]],
+          [[89, 64], [89, 34]],
+          [[34, 125], [55, 92], [55, 56], [79, 68]],
+          [[99, 68], [122, 56], [122, 92], [89, 104]],
+          [[55, 77], [32, 60]],
+          [[122, 77], [146, 60]]
+        ],
+        objects: [
+          { id: 'myhouse', kind: 'myhouse', label: '玩家自宅（中轴观星王座）', short: '玩家自宅', x: 86.5, y: 29, w: 5, h: 5, layer: 6, load: 500, desc: '正居全星球 X=89 中轴线第 6 层王座台（C7/D7），背倚第 10 层北极晷针尖峰，前俯露卡树与南海三阳田，仪式感拉满。' },
+          { id: 'shop', kind: 'shop', label: '格连商店小屋（左翼月华台）', short: '格连商店', x: 52, y: 49, w: 7, h: 7, layer: 2, load: 725, desc: '位于广场西北第 2 层月华台（E5 区块），与西南车站迎宾斜轴直接相连，和右翼万象馆构成对称双翼门户。' },
+          { id: 'museum', kind: 'museum', label: '万象馆（右翼日耀台）', short: '万象馆', x: 120, y: 50, w: 4, h: 6, layer: 2, load: 575, desc: '位于广场东北第 2 层日耀台（E9 区块），外围配 7×7 石砖框与左翼商店视觉体量完全对齐。' },
+          { id: 'farm1', kind: 'farm', label: '西曜太阳田（30格 · 6×5）', short: '田地①(30)', x: 62, y: 104, w: 6, h: 5, layer: 1, load: 6250, desc: '南翼左阵（I5/I6 区块 1 层），与东曜田关于 X=89 严格对称。' },
+          { id: 'farm2', kind: 'farm', label: '中曜太阳田（30格 · 6×5）', short: '田地②(30)', x: 86, y: 104, w: 6, h: 5, layer: 1, load: 6250, desc: '南翼中轴主阵（I7 区块 1 层，中心 X=89），正对友邻中心广场南大门！' },
+          { id: 'farm3', kind: 'farm', label: '东曜太阳田（30格 · 6×5）', short: '田地③(30)', x: 110, y: 104, w: 6, h: 5, layer: 1, load: 6250, desc: '南翼右阵（I8/I9 区块 1 层），三阵一字排开，浇水收菜一条直线 15 秒搞定！' },
+          { id: 'n1', kind: 'neighbor', label: '左一宫 · 鹤玉', short: '①鹤玉', x: 38, y: 22, w: 4, h: 5, layer: 2, load: 600, desc: '西星轨弧第 1 席（2层 C4），与右一宫 X=136 严格镜像对称。' },
+          { id: 'n2', kind: 'neighbor', label: '左二宫 · 多杰朗', short: '②多杰朗', x: 31, y: 38, w: 4, h: 5, layer: 2, load: 600, desc: '西星轨弧第 2 席（2层 D3），与右二宫 X=143 严格镜像对称。' },
+          { id: 'n3', kind: 'neighbor', label: '左三宫 · 绵朵莉', short: '③绵朵莉', x: 28, y: 56, w: 4, h: 5, layer: 2, load: 600, desc: '西星轨弧顶点第 3 席（2层 E3），正对广场横轴。' },
+          { id: 'n4', kind: 'neighbor', label: '左四宫 · 蛮蛮', short: '④蛮蛮', x: 31, y: 74, w: 4, h: 5, layer: 2, load: 600, desc: '西星轨弧第 4 席（2层 G3），与右四宫镜像对称。' },
+          { id: 'n5', kind: 'neighbor', label: '左五宫 · 哈佩诺', short: '⑤哈佩诺', x: 38, y: 90, w: 4, h: 5, layer: 2, load: 600, desc: '西星轨弧南端第 5 席（2层 H4），俯瞰西南车站入港大道。' },
+          { id: 'n6', kind: 'neighbor', label: '右一宫 · 热贝尔', short: '⑥热贝尔', x: 136, y: 22, w: 4, h: 5, layer: 2, load: 600, desc: '东星轨弧第 1 席（2层 C10），镜像左一宫。' },
+          { id: 'n7', kind: 'neighbor', label: '右二宫 · 萨飞里', short: '⑦萨飞里', x: 143, y: 38, w: 4, h: 5, layer: 2, load: 600, desc: '东星轨弧第 2 席（2层 D10），镜像左二宫。' },
+          { id: 'n8', kind: 'neighbor', label: '右三宫 · 纳蕾娜', short: '⑧纳蕾娜', x: 146, y: 56, w: 4, h: 5, layer: 2, load: 600, desc: '东星轨弧顶点第 3 席（2层 E11），镜像左三宫。' },
+          { id: 'n9', kind: 'neighbor', label: '右四宫 · 伊佐奇', short: '⑨伊佐奇', x: 143, y: 74, w: 4, h: 5, layer: 2, load: 600, desc: '东星轨弧第 4 席（2层 G10），镜像左四宫。' },
+          { id: 'n10', kind: 'neighbor', label: '右五宫 · 云果', short: '⑩云果', x: 136, y: 90, w: 4, h: 5, layer: 2, load: 600, desc: '东星轨弧南端第 5 席（2层 H10），邻近东曜太阳田。' }
+        ]
+      },
+      {
+        id: 'satoyama',
+        tab: '方案四：四季里山·温泉隐世山城',
+        title: '方案四：【四季里山 · 温泉隐世山城】',
+        subtitle: '西南下町烟火商店街 → 东南里山溪谷梯田 → 西北半山温泉町 → 东北10层吊桥万象秘境',
+        peakBadge: '最高海拔：第 10 层（东北苍翠主峰）',
+        peakLoad: 6850,
+        bullets: [
+          '🏮 <b>移步换景叙事感</b>：打破对称约束，地势自西南海港（1层）向西北半山（3~5层）与东北深山（7~10层）自然起伏，步步有框景。',
+          '🛍️ <b>海风下町商业街</b>：车站出口即是复古红砖商店街（格连商店+夜市美食车+街头邮筒），哈佩诺与纳蕾娜就住在海港灯塔街角。',
+          '🌾 <b>农邻共居里山村</b>：东南三叠河谷梯田（3层/2层/1层各30格）旁直接安放云果、缇卡、伊佐奇 3 位田园系友邻小屋，生活气息浓郁！',
+          '♨️ <b>吊桥飞瀑探万象</b>：西北5层设竹林露天温泉町（鹤玉/蛮蛮等5户 + 玩家半山私宅），跨过峡谷吊桥方能抵达东北7层万象馆秘境。'
+        ],
+        terraces: [
+          { x: 16, y: 12, w: 60, h: 52, layer: 3 },
+          { x: 20, y: 14, w: 42, h: 28, layer: 5 },
+          { x: 88, y: 10, w: 62, h: 46, layer: 4 },
+          { x: 104, y: 12, w: 44, h: 34, layer: 7 },
+          { x: 124, y: 13, w: 22, h: 16, layer: 10 },
+          { x: 112, y: 58, w: 38, h: 18, layer: 3 },
+          { x: 112, y: 78, w: 38, h: 18, layer: 2 }
+        ],
+        water: [
+          { x: 96, y: 18, w: 5, h: 38, wf: true },
+          { x: 104, y: 56, w: 4, h: 66 },
+          { x: 41, y: 22, w: 9, h: 6 }
+        ],
+        routes: [
+          [[34, 125], [45, 108], [79, 82]],
+          [[45, 108], [45, 72], [38, 46], [54, 24]],
+          [[54, 34], [98, 34], [116, 32]],
+          [[99, 82], [118, 86], [118, 106]],
+          [[118, 86], [118, 66]]
+        ],
+        objects: [
+          { id: 'shop', kind: 'shop', label: '格连商店小屋（下町商店街）', short: '格连商店', x: 42, y: 102, w: 7, h: 7, layer: 1, load: 725, desc: '西南下町步行街C位（I4 区块），紧接车站码头与广场西道，搭配复古电线杆、自动贩卖机与夜市摊车打造日系海滨商业街。' },
+          { id: 'museum', kind: 'museum', label: '万象馆（深山飞瀑秘境）', short: '万象馆', x: 114, y: 28, w: 4, h: 6, layer: 7, load: 575, desc: '隐匿于东北第 7 层幽谷林海（D9 区块），背靠第 10 层苍翠高峰，需跨过第 4~7 层飞瀑峡谷上的简木吊桥抵达，宛如森林自然博物院。' },
+          { id: 'myhouse', kind: 'myhouse', label: '玩家自宅（半山望月温泉宅）', short: '玩家自宅', x: 52, y: 20, w: 5, h: 5, layer: 5, load: 500, desc: '位于西北第 5 层半山高台（C5 区块），西侧紧邻山顶温泉池，东侧远眺飞瀑峡谷与万象馆。' },
+          { id: 'farm1', kind: 'farm', label: '上段山泉田（30格 · 6×5）', short: '田地①(30)', x: 120, y: 64, w: 6, h: 5, layer: 3, load: 6850, desc: '东南里山第 3 层梯田（F9 区块），与伊佐奇小屋同处山林层（30格作物6,000 + 小屋600 + 稻草人250 = 6,850，依然远低于 10,000 上限！）。' },
+          { id: 'farm2', kind: 'farm', label: '中段果香田（30格 · 6×5）', short: '田地②(30)', x: 120, y: 84, w: 6, h: 5, layer: 2, load: 6850, desc: '东南里山第 2 层梯田（G9/H9 区块），旁伴缇卡的果园新芽小屋，梯田落差极富层次感。' },
+          { id: 'farm3', kind: 'farm', label: '下段河谷田（30格 · 6×5）', short: '田地③(30)', x: 120, y: 104, w: 6, h: 5, layer: 1, load: 6850, desc: '东南里山第 1 层河谷水田（I9 区块），旁伴云果的竹果丰年小屋，最适合禾夏水稻或塔法金麦。' },
+          { id: 'n1', kind: 'neighbor', label: '下町港湾 · 哈佩诺', short: '①哈佩诺', x: 24, y: 104, w: 4, h: 5, layer: 1, load: 600, desc: '车站西侧海港灯塔角（1层 I3），守望出入港航线。' },
+          { id: 'n2', kind: 'neighbor', label: '下町海音 · 纳蕾娜', short: '②纳蕾娜', x: 58, y: 106, w: 4, h: 5, layer: 1, load: 600, desc: '下町东端临海花巷（1层 I5），面朝南沙滩舞台。' },
+          { id: 'n3', kind: 'neighbor', label: '里山竹田 · 云果', short: '③云果', x: 136, y: 104, w: 4, h: 5, layer: 1, load: 600, desc: '1层河谷梯田东畔（I10），配竹林风车与丰收蔬果篮。' },
+          { id: 'n4', kind: 'neighbor', label: '里山果园 · 缇卡', short: '④缇卡', x: 136, y: 84, w: 4, h: 5, layer: 2, load: 600, desc: '2层中段梯田东畔（H10），配温室种植架与果树小院。' },
+          { id: 'n5', kind: 'neighbor', label: '里山虫鸣 · 伊佐奇', short: '⑤伊佐奇', x: 136, y: 64, w: 4, h: 5, layer: 3, load: 600, desc: '3层上段梯田山林畔（F10），背靠东北森林便于捉虫。' },
+          { id: 'n6', kind: 'neighbor', label: '半山汤宿 · 鹤玉', short: '⑥鹤玉', x: 28, y: 20, w: 4, h: 5, layer: 5, load: 600, desc: '5层山顶温泉源头旁（C3/C4），打造松竹环绕的日式温泉旅馆。' },
+          { id: 'n7', kind: 'neighbor', label: '半山云舟 · 多杰朗', short: '⑦多杰朗', x: 24, y: 34, w: 4, h: 5, layer: 5, load: 600, desc: '5层西崖观云台（D3），视野开阔可看西海岸日落。' },
+          { id: 'n8', kind: 'neighbor', label: '半山武馆 · 蛮蛮', short: '⑧蛮蛮', x: 62, y: 42, w: 4, h: 5, layer: 3, load: 600, desc: '3层东坡桃林院（E5），连接广场北上山道的门户。' },
+          { id: 'n9', kind: 'neighbor', label: '半山花绒 · 绵朵莉', short: '⑨绵朵莉', x: 44, y: 48, w: 4, h: 5, layer: 3, load: 600, desc: '3层半山花野草甸（E4），配秋千与玩偶茶话会庭院。' },
+          { id: 'n10', kind: 'neighbor', label: '半山萤石 · 热贝尔/萨飞里', short: '⑩热贝尔', x: 24, y: 52, w: 4, h: 5, layer: 3, load: 600, desc: '3层西南山麓矿石林道（E3），衔接下町与半山温泉区。' }
+        ]
+      }
+    ];
+
+    const KIND_STYLES = {
+      landmark: { fill: '#cbd5e1', stroke: '#475569', text: '#0f172a', tag: '固定地标' },
+      shop:     { fill: '#fb923c', stroke: '#9a3412', text: '#ffffff', tag: '商业核心' },
+      museum:   { fill: '#38bdf8', stroke: '#0369a1', text: '#0f172a', tag: '生态博物' },
+      myhouse:  { fill: '#f472b6', stroke: '#9d174d', text: '#ffffff', tag: '玩家庄园' },
+      farm:     { fill: '#facc15', stroke: '#854d0e', text: '#422006', tag: '耕地矩阵' },
+      neighbor: { fill: '#a78bfa', stroke: '#5b21b6', text: '#ffffff', tag: '友邻住宅' }
+    };
+
+    let currentIdx = 0;
+    let selectedId = 'museum';
+
+    const canvas = document.getElementById('planetCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function getAllObjects(scheme) {
+      return [...FIXED_LANDMARKS, ...scheme.objects];
+    }
+
+    function renderTabs() {
+      const wrap = document.getElementById('schemeTabs');
+      wrap.innerHTML = '';
+      SCHEMES.forEach((s, idx) => {
+        const btn = document.createElement('button');
+        const active = idx === currentIdx;
+        btn.className = active
+          ? 'px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] shadow-xs transition'
+          : 'px-3.5 py-2 rounded-lg text-xs font-medium bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:opacity-85 transition';
+        btn.textContent = s.tab;
+        btn.onclick = () => {
+          currentIdx = idx;
+          renderTabs();
+          updateTextPanels();
+          draw();
+        };
+        wrap.appendChild(btn);
+      });
+    }
+
+    function updateTextPanels() {
+      const scheme = SCHEMES[currentIdx];
+      document.getElementById('schemeTitle').textContent = scheme.title;
+      document.getElementById('schemeSubtitle').textContent = scheme.subtitle;
+      document.getElementById('maxPeakBadge').textContent = scheme.peakBadge;
+
+      const ul = document.getElementById('schemeBullets');
+      ul.innerHTML = scheme.bullets.map(b => `<li class="text-[var(--foreground)]">${b}</li>`).join('');
+
+      document.getElementById('peakLoadText').textContent = `${scheme.peakLoad.toLocaleString()} / 10,000 (安全)`;
+      document.getElementById('peakLoadBar').style.width = `${(scheme.peakLoad / 10000) * 100}%`;
+
+      // Quick directory buttons
+      const qList = document.getElementById('quickList');
+      qList.innerHTML = '';
+      const allObjs = getAllObjects(scheme);
+      if (!allObjs.some(o => o.id === selectedId)) {
+        selectedId = 'museum';
+      }
+      allObjs.forEach(obj => {
+        const b = document.createElement('button');
+        const isSel = obj.id === selectedId;
+        b.className = isSel
+          ? 'px-2 py-1 rounded text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]'
+          : 'px-2 py-1 rounded text-xs border border-[var(--border)] text-[var(--foreground)] hover:opacity-80';
+        b.textContent = obj.short;
+        b.onclick = () => {
+          selectedId = obj.id;
+          updateTextPanels();
+          draw();
+        };
+        qList.appendChild(b);
+      });
+
+      const sel = allObjs.find(o => o.id === selectedId) || allObjs[0];
+      if (sel) {
+        const st = KIND_STYLES[sel.kind];
+        const cStart = chunkOf(sel.x, sel.y);
+        const cEnd = chunkOf(sel.x + sel.w - 1, sel.y + sel.h - 1);
+        const chunkStr = cStart === cEnd ? `区块 ${cStart}` : `区块 ${cStart}~${cEnd}`;
+        document.getElementById('selChunkTag').textContent = `${st.tag} · ${chunkStr}`;
+        document.getElementById('selTitle').textContent = sel.label;
+        document.getElementById('selMeta').innerHTML = `
+          <div class="p-2 rounded-lg border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">占地尺寸</div>
+            <div class="font-mono font-semibold mt-0.5">${sel.w} × ${sel.h} 格 (${sel.w * sel.h}格)</div>
+          </div>
+          <div class="p-2 rounded-lg border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">网格坐标 / 海拔</div>
+            <div class="font-mono font-semibold mt-0.5">(${Math.round(sel.x)}, ${Math.round(sel.y)}) · 第${sel.layer}层</div>
+          </div>
+          <div class="p-2 rounded-lg border border-[var(--border)] col-span-2 flex items-center justify-between">
+            <span class="text-[var(--muted-foreground)]">负荷占用估算</span>
+            <span class="font-mono font-semibold">${sel.load === 0 ? '系统地标 (0点)' : sel.load.toLocaleString() + ' 点'}</span>
+          </div>
+        `;
+        document.getElementById('selDesc').textContent = sel.desc;
+      }
+    }
+
+    function draw() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const cssW = Math.max(320, rect.width || 720);
+      const cssH = cssW * (VIEW_H / MAP_W);
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const scale = cssW / MAP_W;
+      const scheme = SCHEMES[currentIdx];
+
+      // 1. Draw Base Sea
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(0, 0, cssW, cssH);
+
+      // 2. Draw Authentic Planet Cells (Beach, Rim, Grass)
+      for (let y = 0; y < MAP_H; y++) {
+        let x = 0;
+        while (x < MAP_W) {
+          const z = baseZones[y * MAP_W + x];
+          let endX = x + 1;
+          while (endX < MAP_W && baseZones[y * MAP_W + endX] === z) endX++;
+          if (z !== 0) {
+            if (z === 1) ctx.fillStyle = '#fde68a';      // Beach
+            else if (z === 4) ctx.fillStyle = '#f59e0b88'; // Shore Rim
+            else if (z === 2) ctx.fillStyle = LAYER_COLORS[0]; // Layer 1 Grass
+            ctx.fillRect(x * scale, y * scale, (endX - x) * scale + 0.35, scale + 0.35);
+          }
+          x = endX;
+        }
+      }
+
+      // 3. Draw Mountain Terraces (Layer 2..10)
+      scheme.terraces.forEach(t => {
+        const color = LAYER_COLORS[Math.min(9, Math.max(0, t.layer - 1))];
+        ctx.fillStyle = color;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(t.x * scale, t.y * scale, t.w * scale, t.h * scale, 3 * scale * 0.4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Layer tag in corner of terrace
+        if (t.w >= 14 && scale >= 2.6) {
+          ctx.fillStyle = t.layer >= 6 ? 'rgba(255,255,255,0.88)' : 'rgba(15,23,42,0.75)';
+          ctx.font = `600 ${Math.max(10, Math.round(scale * 2.3))}px monospace`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.fillText(`${t.layer}F`, (t.x + 1.2) * scale, (t.y + 1) * scale);
+        }
+      });
+
+      // 4. Draw Freshwater Rivers, Canals & Waterfalls
+      scheme.water.forEach(w => {
+        ctx.fillStyle = w.wf ? '#38bdf8' : '#60a5fa';
+        ctx.fillRect(w.x * scale, w.y * scale, w.w * scale, w.h * scale);
+        if (w.wf) {
+          ctx.strokeStyle = '#ffffffcc';
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([3, 3]);
+          ctx.strokeRect(w.x * scale + 1, w.y * scale + 1, w.w * scale - 2, w.h * scale - 2);
+          ctx.setLineDash([]);
+        }
+      });
+
+      // 5. Optional: Routes & Bridges
+      if (document.getElementById('togRoutes').checked) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(120, 53, 15, 0.65)';
+        ctx.lineWidth = Math.max(2, scale * 0.65);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.setLineDash([5, 4]);
+        scheme.routes.forEach(path => {
+          ctx.beginPath();
+          path.forEach(([px, py], i) => {
+            if (i === 0) ctx.moveTo(px * scale, py * scale);
+            else ctx.lineTo(px * scale, py * scale);
+          });
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      // 6. Optional: 16x16 Chunk Grid (A1..L13)
+      if (document.getElementById('togChunks').checked) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+        ctx.lineWidth = 0.8;
+        for (let cx = 0; cx <= 13; cx++) {
+          const gx = (CHUNK_OX + cx * CHUNK_SIZE) * scale;
+          if (gx >= 0 && gx <= cssW) {
+            ctx.beginPath();
+            ctx.moveTo(gx, 0);
+            ctx.lineTo(gx, cssH);
+            ctx.stroke();
+          }
+        }
+        for (let cy = 0; cy <= 12; cy++) {
+          const gy = (CHUNK_OY + cy * CHUNK_SIZE) * scale;
+          if (gy >= 0 && gy <= cssH) {
+            ctx.beginPath();
+            ctx.moveTo(0, gy);
+            ctx.lineTo(cssW, gy);
+            ctx.stroke();
+          }
+        }
+        // Labels along visible top/left edges
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.68)';
+        ctx.font = '600 11px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let cx = 1; cx < 12; cx++) {
+          const centerX = (CHUNK_OX + (cx + 0.5) * CHUNK_SIZE) * scale;
+          if (centerX > 14 && centerX < cssW - 14) {
+            ctx.fillText(String(cx + 1), centerX, 3);
+          }
+        }
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        for (let cy = 1; cy < 11; cy++) {
+          const centerY = (CHUNK_OY + (cy + 0.5) * CHUNK_SIZE) * scale;
+          if (centerY > 12 && centerY < cssH - 12) {
+            ctx.fillText(String.fromCharCode(65 + cy), 4, centerY);
+          }
+        }
+        ctx.restore();
+      }
+
+      // 7. Draw All Buildings & Farmland Plots
+      const allObjs = getAllObjects(scheme);
+      const showLabels = document.getElementById('togLabels').checked;
+
+      allObjs.forEach(obj => {
+        const st = KIND_STYLES[obj.kind];
+        const isSel = obj.id === selectedId;
+        const rx = obj.x * scale;
+        const ry = obj.y * scale;
+        const rw = obj.w * scale;
+        const rh = obj.h * scale;
+
+        // Selection Halo
+        if (isSel) {
+          ctx.save();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(rx - 2, ry - 2, rw + 4, rh + 4);
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(rx - 3, ry - 3, rw + 6, rh + 6);
+          ctx.restore();
+        }
+
+        ctx.fillStyle = st.fill;
+        ctx.strokeStyle = st.stroke;
+        ctx.lineWidth = obj.kind === 'landmark' ? 1.5 : 1.3;
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.strokeRect(rx, ry, rw, rh);
+
+        // Farm sub-grid texture (6x5 cells)
+        if (obj.kind === 'farm') {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(133, 77, 14, 0.35)';
+          ctx.lineWidth = 0.6;
+          for (let i = 1; i < obj.w; i++) {
+            ctx.beginPath();
+            ctx.moveTo((obj.x + i) * scale, ry);
+            ctx.lineTo((obj.x + i) * scale, ry + rh);
+            ctx.stroke();
+          }
+          for (let j = 1; j < obj.h; j++) {
+            ctx.beginPath();
+            ctx.moveTo(rx, (obj.y + j) * scale);
+            ctx.lineTo(rx + rw, (obj.y + j) * scale);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Plaza inner hall indicator (11x8 at north of 20x27 plaza)
+        if (obj.id === 'plaza') {
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect((obj.x + 4.5) * scale, (obj.y + 0.5) * scale, 11 * scale, 8 * scale);
+          // Luka Tree center circle
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath();
+          ctx.arc((obj.x + 10) * scale, (obj.y + 15) * scale, 3.2 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Labels
+        if (showLabels) {
+          const label = obj.short;
+          ctx.save();
+          ctx.font = `700 ${Math.max(10, Math.min(12, Math.round(scale * 2.35)))}px sans-serif`;
+          const tw = ctx.measureText(label).width;
+          const cx = rx + rw / 2;
+          const cy = obj.kind === 'neighbor' ? ry - 7 : ry + rh / 2;
+
+          if (obj.kind === 'neighbor') {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+            ctx.beginPath();
+            ctx.roundRect(cx - tw / 2 - 3, cy - 6, tw + 6, 13, 3);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, cx, cy + 0.5);
+          } else {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+            ctx.beginPath();
+            ctx.roundRect(cx - tw / 2 - 4, cy - 7, tw + 8, 14, 3);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, cx, cy + 0.5);
+          }
+          ctx.restore();
+        }
+      });
+    }
+
+    // Hit-test click on canvas
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const scale = rect.width / MAP_W;
+      const gx = (e.clientX - rect.left) / scale;
+      const gy = (e.clientY - rect.top) / scale;
+      const allObjs = getAllObjects(SCHEMES[currentIdx]);
+      // Hit test with slight padding for small 4x5 cabins
+      for (let i = allObjs.length - 1; i >= 0; i--) {
+        const o = allObjs[i];
+        if (gx >= o.x - 1.5 && gx <= o.x + o.w + 1.5 && gy >= o.y - 2.5 && gy <= o.y + o.h + 1.5) {
+          selectedId = o.id;
+          updateTextPanels();
+          draw();
+          break;
+        }
+      }
+    });
+
+    ['togChunks', 'togRoutes', 'togLabels'].forEach(id => {
+      document.getElementById(id).addEventListener('change', draw);
+    });
+    window.addEventListener('resize', draw);
+    window.addEventListener('themechange', draw);
+
+    renderTabs();
+    updateTextPanels();
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
