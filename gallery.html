@@ -162,17 +162,17 @@
       <div class="row">
         <div>
           <div class="row-left">
-            <span class="badge">🎨 近似实机 3D 效果图</span>
-            <h1>《星布谷地》禾夏「浮光十院」绘本效果图地图 &amp; 机位画廊</h1>
+            <span class="badge">🎨 v3.0 立体桥拱门 &amp; 下沉公园</span>
+            <h1>《星布谷地》禾夏「浮光立体城」v3.0 绘本效果图地图 &amp; 9大机位画廊</h1>
           </div>
           <p class="sub">
-            基于 169×140 真实布局坐标渲染的 3D 微缩俯瞰地图 + 7 大核心打卡点近似实机视角 · 点击地图热点可联动查看效果图并一键跳回逐格施工图
+            基于 v3.0 真实 169×140 布局渲染：4座可穿行高架桥拱门 + 3座下沉庭院剧场 + 6大主题花园 + 33处逐层合规坡道 · 点击地图标点可联动查看并一键跳回施工网格
           </p>
         </div>
         <div class="row-left">
           <a href="./index.html" class="btn primary">📐 返回 169×140 逐格施工蓝图</a>
+          <a href="./plan.html" class="btn">📖 完整文字总册(含地形规则)</a>
           <a href="./four-schemes.html" class="btn">🗂️ 4套初期方案</a>
-          <a href="./plan.html" class="btn">📖 完整文字总册</a>
           <button id="themeBtn" class="btn">🌙 深浅色</button>
         </div>
       </div>
@@ -184,63 +184,63 @@
       <div class="card" style="display:flex;flex-direction:column;gap:10px;">
         <div class="row">
           <div>
-            <h2>🗺️ 禾夏「浮光十院」3D 微缩绘本效果图地图</h2>
-            <p class="sub">点击图上任意红色/深蓝打卡标注点，右侧即刻切换该处近似实机视角效果图</p>
+            <h2>🗺️ 禾夏「浮光立体城」v3.0 微缩绘本全景效果图地图</h2>
+            <p class="sub">全岛空闲草地已满铺下沉剧场、睡莲迷宫、翠竹禅院与棋盘乐园 · 点击任意打卡标点切换右侧实机视角</p>
           </div>
           <div class="row-left">
             <button id="togglePinsBtn" class="btn">📍 隐藏标注(看纯净图)</button>
             <button id="zoomMapBtn" class="btn">🔍 放大全屏</button>
-            <a href="./assets/rendered_aerial_map.jpg" download="hexia-3d-rendered-map.jpg" class="btn">⬇️ 下载绘本地图</a>
+            <a href="./assets/rendered_aerial_map.jpg" download="hexia-v3-3d-rendered-map.jpg" class="btn">⬇️ 下载绘本地图</a>
           </div>
         </div>
 
         <div id="mapStage" class="map-box">
-          <img src="./assets/rendered_aerial_map.jpg" alt="禾夏浮光十院 3D 微缩绘本效果图地图" />
+          <img src="./assets/rendered_aerial_map.jpg" alt="禾夏浮光立体城 v3.0 3D 微缩绘本效果图地图" />
         </div>
 
         <div class="note-banner">
-          <b>💡 效果图说明：</b>上方俯瞰图与下方 7 张场景图均依据本方案真实坐标分区与植被/水系风格渲染，用于直观展示空间高低落差、水系分隔与打卡光影氛围（不要求与游戏内模型 1:1 完全一致；实际数格施工请点击「跳转逐格施工图」对照 169×140 方块坐标与 26×20 微距网）。
+          <b>💡 v3.0 立体造景核验说明：</b>全岛所有高架桥拱门均满足「3F 桥墩跨 1F 穿行道路（净高 2 层不挡头）」底层碰撞规则，全部 33 处斜坡/石阶均严格按「连续相邻两层（+1F）」配置并留有观景中转腰台。实际数格施工请点击「跳转网格施工图定位此区」对照 169×140 精确坐标。
         </div>
       </div>
 
       <!-- Right: Active Scene Spotlight -->
       <div class="card" style="display:flex;flex-direction:column;gap:12px;">
         <div class="row">
-          <span id="spBadge" class="badge-sec">P1 · 北境云端圣殿</span>
-          <span id="spCoord" class="sub mono" style="margin:0;">坐标 (89, 28) · 7F~10F</span>
+          <span id="spBadge" class="badge-sec">BA1 · 南湾花穹桥门 &amp; 双下沉公园</span>
+          <span id="spCoord" class="sub mono" style="margin:0;">坐标 (89, 105) · 1F~3F</span>
         </div>
-        <h2 id="spTitle">P1 · 北境云端裂谷吊桥 &amp; 自宅 / 万象馆</h2>
+        <h2 id="spTitle">BA1 · 南湾3F花穹高架桥门 &amp; 左右下沉音乐剧场 / 睡莲迷宫</h2>
 
         <div id="spImgWrap" class="spotlight-img-wrap" title="点击放大全屏查看">
-          <img id="spImg" src="./assets/scene_p1_bridge_sanctuary.jpg" alt="场景效果图" />
-          <span id="spTimeTag" class="spotlight-tag">☀️ 清晨柔光 · 露卡果实：星纹草地</span>
+          <img id="spImg" src="./assets/scene_ba1_sunken_parks.jpg" alt="场景效果图" />
+          <span id="spTimeTag" class="spotlight-tag">☀️ 黄金午后 · 3F高架花桥跨1F音符大道</span>
         </div>
 
         <p id="spDesc" class="sub" style="font-size:13px;line-height:1.65;color:var(--fg);margin:0;"></p>
 
         <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);font-size:12px;">
-          <div style="font-weight:700;margin-bottom:4px;">🪴 对应游戏内核心造景与小栖地：</div>
+          <div style="font-weight:700;margin-bottom:4px;">🪴 对应游戏内立体结构与家具配置：</div>
           <div id="spDecor" style="color:var(--muted);line-height:1.6;"></div>
         </div>
 
         <div class="row" style="margin-top:auto;">
-          <a id="spJumpGrid" href="./index.html#focus=myhouse" class="btn primary">📐 跳转网格施工图定位此区 →</a>
+          <a id="spJumpGrid" href="./index.html#focus=park1" class="btn primary">📐 跳转网格施工图定位此区 →</a>
           <div class="row-left">
             <button id="spLightboxBtn" class="btn">🔍 大图预览</button>
-            <a id="spDownload" href="./assets/scene_p1_bridge_sanctuary.jpg" download class="btn">⬇️ 保存原图</a>
+            <a id="spDownload" href="./assets/scene_ba1_sunken_parks.jpg" download class="btn">⬇️ 保存原图</a>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Full 7-Scene Gallery Grid -->
+    <!-- Full 9-Scene Gallery Grid -->
     <div class="card" style="display:flex;flex-direction:column;gap:12px;">
       <div class="row">
         <div>
-          <h2>📸 七大核心分区近似实机 3D 效果图全集</h2>
+          <h2>📸 九大立体分区近似实机 3D 效果图全集（含 4 座高架桥拱门 &amp; 3 座下沉公园）</h2>
           <p class="sub">点击任意卡片高亮地图位置，双击或点「放大」进入沉浸式全屏画廊（支持键盘 ← / → 切换）</p>
         </div>
-        <span class="badge-sec">共 8 张高清渲染图（1 张全景绘本地图 + 7 张场景视角）</span>
+        <span class="badge-sec">共 10 张高清渲染图（1 张 v3.0 绘本全景地图 + 9 张立体实机视角）</span>
       </div>
       <div id="galleryGrid" class="gallery-grid"></div>
     </div>
@@ -266,123 +266,151 @@
   <script>
     const SCENES = [
       {
+        id: 'ba1',
+        pinLabel: 'BA1 花穹桥门&下沉剧场',
+        badge: 'v3.0 立体王牌① · 3F高架花桥跨1F大道 + 双翼下沉公园',
+        title: '南湾 3F 花穹凯旋桥门 & 下沉星光音乐剧场 / 莫奈睡莲迷宫',
+        img: './assets/scene_ba1_sunken_parks.jpg',
+        coord: '(89, 105) · 1F下沉~3F桥顶 · I6~J8',
+        focusId: 'park1',
+        pinX: 52.2, pinY: 71.5,
+        timeTag: '☀️ 黄金午后 · 16:30 · 桥上观海/桥下穿行',
+        desc: '1F 粉蓝棋格音符大道从 3F 悬空『花野栖居花桥(BA1)』正下方穿洞而过（2层净高丝滑通行）直望樱盐大海；左侧阶梯草坡环抱 1F 下沉式星光三角钢琴与竖琴舞台，右侧绿篱回廊围合 1F 下沉式莫奈睡莲镜池与白亭茶座！',
+        decor: '3F 花野栖居花桥(BA1, 跨5格) + 公园①下沉琴台(三角钢琴/竖琴/留声机/R14s下沉阶) + 公园②下沉睡莲迷宫(2×8零刷鱼镜池/绿野花园亭/R15s下沉阶)。'
+      },
+      {
         id: 'p1',
-        pinLabel: 'P1 云端吊桥',
-        badge: 'P1 · 分隔④ 7F双峰跨裂谷吊桥',
-        title: '北境云端裂谷吊桥 & 玩家自宅 / 万象馆',
+        pinLabel: 'P1 双桥叠瀑圣殿',
+        badge: 'v3.0 立体王牌② · 3F石拱门 + 7F吊桥 + 双翼6阶合规天梯',
+        title: '北境「双桥叠瀑」：3F 森罗石拱门、7F 云端吊桥与逐层之字天梯',
         img: './assets/scene_p1_bridge_sanctuary.jpg',
-        coord: '(89, 28) · 7F~10F · C6~C8',
+        coord: '(89, 56) · 1F水院 / 3F拱桥 / 7F吊桥 · C6~F7',
         focusId: 'myhouse',
-        pinX: 52.5, pinY: 22.0,
-        timeTag: '☀️ 清晨金光 · 07:30 · 双子雪峰',
-        desc: '站在 7 层高空简木吊桥正中，左侧是背倚 10 层雪峰的玩家云端观星别墅，右侧是绿野花亭环绕的万象馆圣殿，脚下 3 层深谷瀑布直泻而下，远景正中恰好框住发光的中央露卡树广场！',
-        decor: '简木吊桥(B5) + 自宅前庭『观星露营地(8×8)』+ 万象馆前『森罗万象地(8×8)』『星空研究地(6×6)』+ 后山 7~9F 纯草松杉虫林。'
+        pinX: 52.0, pinY: 27.5,
+        timeTag: '☀️ 清晨金光 · 07:30 · 三层立体同框',
+        desc: '前景 1F 星石步道穿过 3F『公园拱桥(BA3)』石拱门进入三面峭壁围合的 1F 下沉飞瀑深潭；左右双翼各以 6 段严格 +1F 的连续石阶配观景花台之字攀升至 7F 自宅与万象馆，头顶 7F 精准 6 格跨度『简木吊桥(B5)』与 10F 双子雪峰凌空飞架！',
+        decor: '3F 公园拱桥门(BA3) + 1F 6×5 下沉瀑布刷鱼潭(鱼点②) + 西翼 R6a~f / 东翼 R7a~f 共12段严格+1F之字台阶 + 7F 简木吊桥(B5) + 自宅/万象馆。'
+      },
+      {
+        id: 'ba2',
+        pinLabel: 'BA2 红砖拱桥花街',
+        badge: 'v3.0 立体王牌③ · 3F欧式钟楼红砖拱桥跨1F商业街',
+        title: '格连下町红砖花街 & 3F 复古街区拱桥城门',
+        img: './assets/scene_shop_harbor_street.jpg',
+        coord: '(59, 108) · 1F花街 / 3F拱桥门 · I4~J5',
+        focusId: 'shop',
+        pinX: 21.8, pinY: 75.5,
+        timeTag: '🌇 落日暖灯 · 17:45 · 欧洲立体街谷',
+        desc: '访客下船走过格连商店暖光橱窗与红白遮阳伞露天咖啡座，前方 4 格宽 1F 井格红砖大道直接从 3F『复古街区拱桥(BA2)』石拱城门下穿过；两侧配 R16a/b 连续单层石阶登上 3F 街角望海露台。',
+        decor: '3F 复古街区拱桥(BA2, 跨4格1F红砖街) + R16a(1→2F)+R16b(2→3F)合规双段石阶 + 格连商店(7×7) +『户外餐厅地(10×10)』+ 复古红邮筒。'
+      },
+      {
+        id: 'ba4',
+        pinLabel: 'BA4 下沉翠竹禅院',
+        badge: 'v3.0 立体王牌④ · 3F绿意铁桥拱门 + 1F下沉曲水茶庭',
+        title: '西翼 3F 绿意铁桥拱门 & 公园③下沉式翠竹流觞禅院',
+        img: './assets/scene_ba4_sunken_bamboo.jpg',
+        coord: '(55, 64) · 1F下沉竹院 / 2F竹廊 / 3F铁桥 · F5',
+        focusId: 'park3',
+        pinX: 33.8, pinY: 46.5,
+        timeTag: '🍃 午后竹影 · 15:30 · 穿桥入禅',
+        desc: '将原本西中部的闲置草地雕琢为“外不见园、穿桥入禅”的东方庭院：南口双立 3F 苔石崖墩架起墨绿色『绿意铁桥(BA4)』为门，1F 青石径穿桥而入，步入四周 2F 翠竹围合的下沉茶席与竹涧曲水细渠。',
+        decor: '3F 绿意铁桥拱门(BA4, 跨4格) + R17s(1→2F)青石阶 + 2×5 零刷鱼曲水细渠 +『裁荷清幽地』茶席 + 竹涧流水台 + 2F 留草防吞砖翠竹环。'
       },
       {
         id: 'p2',
-        pinLabel: 'P2 松泉叠瀑',
-        badge: 'P2 · 分隔② 5F→3F 退台叠瀑幕墙',
-        title: '西北松泉高山湖汤宿 & 桃林演武崖院',
+        pinLabel: 'P2 松泉四叠飞瀑',
+        badge: 'P2 · 立体⑦ 5F→4F→3F→2F 四阶合规登山道 & 高山湖',
+        title: '西北松泉高山冷水湖 & 桃林演武四叠崖院',
         img: './assets/scene_p2_onsen_peach_waterfall.jpg',
-        coord: '(40, 44) · 3F~5F · C3~D4',
+        coord: '(40, 44) · 2F茶台~5F天池 · C3~D4',
         focusId: 'n1',
-        pinX: 25.0, pinY: 25.5,
-        timeTag: '🌸 午后春光 · 14:30 · 花瓣飘落',
-        desc: '利用 5 层到 3 层的垂直高差做天然屏风：前景是蛮蛮 3 层桃林院的禾夏花树、梅花桩与木人桩，抬头仰望即是鹤玉 5 层 6×6 高山冷水湖垂落的白练飞瀑与热气袅袅的露天温泉池。',
-        decor: '5F 标准 6×6 高山冷水刷鱼湖(鱼点①) + 照雪栖梅温泉池 +『临水静坐之地』；3F 禾夏花树(树根留草防蘑菇吞砖) +『侠林休憩地』+ 月照鹤栖梅花亭。'
+        pinX: 22.0, pinY: 25.0,
+        timeTag: '🌸 午后春光 · 14:30 · 四叠山泉',
+        desc: 'v3.0 升级为 100% 合规的四段 +1F 登山动线（1F→2F听瀑茶台→3F蛮蛮桃林院→4F云松腰台→5F鹤玉汤宿）：前景是 3F 禾夏花树与梅花桩，抬头即是 5F 6×6 高山冷水湖经 4F 腰台垂落的双叠白练飞瀑！',
+        decor: 'R3a/b + R4a/b 四段严格+1F阶梯 + 5F 6×6高山冷水刷鱼湖(鱼点①) + 照雪栖梅温泉池 + 3F 蛮蛮『侠林休憩地』与 3F 竹涧木桥(B7)。'
       },
       {
         id: 'p4',
-        pinLabel: 'P4 萤石矿谷',
-        badge: 'P4 · 分隔③ U型三面环山一线天',
-        title: '热贝尔萤石一线天矿谷 & 集中控矿山脊',
+        pinLabel: 'P4 萤石一线天矿谷',
+        badge: 'P4 · 立体⑧ 4F垂直陡崖合围2F幽谷 + 控矿坪',
+        title: '热贝尔萤石一线天矿谷 & 4F 集中控矿山脊',
         img: './assets/scene_p4_fluorite_canyon.jpg',
-        coord: '(60, 46) · 2F谷底 / 4~5F崖壁 · D5',
+        coord: '(60, 47) · 2F谷底 / 4F垂直崖壁 · C5~D5',
         focusId: 'n4',
-        pinX: 16.5, pinY: 46.5,
+        pinX: 18.0, pinY: 43.0,
         timeTag: '🌙 蓝调暮色 · 19:40 · 幽蓝晶光',
-        desc: '三面被 4~5 层高耸峭壁完全合围的私密 U 型山坳，南侧仅留 4 格宽峡口以苍蓝萤石拱门框景；踏入谷内瞬间与世隔绝，北坡 4 层山脊同步作为全岛集中刷陨星矿石与冬日雪球的天然草坪。',
-        decor: '苍蓝萤石拱门 + 苍蓝萤石台阶(R2) +『稀奇石头鉴赏地(6×6)』(晶石收藏柜/龙血树/汽水啵啵灯) + 北坡 11×6 原生控矿草甸。'
+        desc: '充分利用游戏 V-MTN-03「4F 以内可直接垂直陡立」特性，三面 4F 峭壁直接合围出幽深 2F 矿谷，南口经 R2(1→2F) 苍蓝萤石台阶穿发光拱门入谷；北脊 4F 留 66 格净草坪集中刷矿与冬日雪球。',
+        decor: '苍蓝萤石拱门 + R2(1→2F)萤石台阶 +『稀奇石头鉴赏地(6×6)』+ 北脊 4F 11×6 原生陨星控矿草甸。'
       },
       {
         id: 'p5',
-        pinLabel: 'P5 镜湖花屿',
-        badge: 'P5 · 分隔① 360°湖心浮岛单桥入户',
-        title: '绵朵莉镜湖花屿童话岛',
+        pinLabel: 'P5 镜湖花屿 & 棋盘园',
+        badge: 'P5 · 立体⑥ 360°镜面护城河孤岛 + 西侧飞行棋野餐园',
+        title: '绵朵莉镜湖花屿童话岛（北望BA4铁桥门 · 西邻棋盘乐园）',
         img: './assets/scene_p5_mirror_island.jpg',
         coord: '(55, 71) · 1F 独立湖心岛 · G5',
         focusId: 'n7',
-        pinX: 31.8, pinY: 61.0,
+        pinX: 33.2, pinY: 60.5,
         timeTag: '☁️ 晴日柔云 · 11:00 · 童话糖果色',
-        desc: '2 格宽清澈镜面护城河（精准控宽不占全岛刷鱼配额！）四面环抱 16×15 格粉蓝棋格童话小岛，北岸仅架一座花野栖居花桥入户，湖水倒映云朵小屋与毛绒旅行车，自带绘本滤镜。',
-        decor: '花野栖居花桥(B6) + 粉蓝棋格拼花路 +『玩偶灵感取材地(8×8)』(双色风铃草/雏菊/毛绒天空玩偶) + 偶憩旅行车 + 星栖日纪念秋千。'
+        desc: '2 格宽零刷鱼镜面护城河全包围粉蓝棋格童话小岛，北岸 B6 花桥与北侧公园③的 3F 绿意铁桥拱门遥相呼应，西侧紧邻 8×8 绿洲大湖与新增的公园④海风假日飞行棋野餐游乐园！',
+        decor: '花野栖居花桥(B6) +『玩偶灵感取材地(8×8)』+ 偶憩旅行车 + 邻近公园④巨型粉蓝棋盘跷跷板野餐坡。'
       },
       {
         id: 'p6',
-        pinLabel: 'P6 风车梯田',
-        badge: 'P6 · 分隔⑥ 三阶梯田 + 风车杂交花圃',
-        title: '东翼 30×3 三阶花海梯田 & 麦田大风车',
+        pinLabel: 'P6 三阶风车梯田',
+        badge: 'P6 · 立体⑩ 1→2→3F 逐层梯田 + 风车杂交花圃 + 果香林苑',
+        title: '东翼 30×3 三阶花海风车梯田 & 10×8 蝴蝶杂交花圃',
         img: './assets/scene_p6_windmill_terraces.jpg',
-        coord: '(107, 77) · 1F~3F · E9~H10',
+        coord: '(107, 77) · 1F~3F · E9~I10',
         focusId: 'farm2',
-        pinX: 81.5, pinY: 54.5,
+        pinX: 79.0, pinY: 48.0,
         timeTag: '🌾 黄金午后 · 16:00 · 田园牧歌',
-        desc: '90 格耕地拆为 3 阶跨区块 6×5 景观梯田（1F 水稻水车、2F 向日葵、3F 发光梦幻果王），2 格宽山泉跌水渠穿行其间，东岸留白打造白色麦田大风车、红瓦谷仓与 10×8 棋盘格杂交蝴蝶花圃！',
-        decor: '3×30格跨区块耕地(单区块≤7,200安全负荷) +『秋日谷仓地(8×8)』(麦田大风车+丰收谷仓) +『10×8棋盘留空杂交花圃』+ 风静听溪流水车。'
-      },
-      {
-        id: 'shop',
-        pinLabel: '商港花街',
-        badge: '迎宾商港 · 分隔⑧ 红砖花街 & 2F灯塔岬',
-        title: '格连下町红砖商业花街 & 星泊海岬灯塔',
-        img: './assets/scene_shop_harbor_street.jpg',
-        coord: '(46, 106) · 1F~2F · I3~J4',
-        focusId: 'shop',
-        pinX: 25.0, pinY: 79.0,
-        timeTag: '🌇 落日暖灯 · 17:45 · 电影街角',
-        desc: '访客从西南车站下船踏入井格红砖迎宾花街：右侧是暖光橱窗的格连商店、绿遮阳伞露天咖啡座与复古红邮筒；左侧顺石阶登上哈佩诺 2 层海岬木甲板灯塔，将粉红樱盐海湾尽收眼底。',
-        decor: '格连商店(7×7) +『户外餐厅地(10×10)』+『小城街角地(6×6)』+ 烹饪台/手工图桌/寄售架 + 2F 哈佩诺『户外远眺休憩地』与港湾信号灯塔。'
+        desc: '由 R11(1→2F) 自然草坡与 R12(2→3F) 浅木梯逐层串联 90 格跨区块景观梯田，东岸配白色麦田大风车、10×8 棋盘留空杂交育花圃，向北衔接公园⑥晨曦果香苑，向南延伸至公园⑤ 2F 樱盐海角许愿露台！',
+        decor: '3×30格跨区块耕地(最高负荷7,325/10,000) +『秋日谷仓地』+『10×8棋盘杂交花圃』+ 公园⑤ 2F 心愿喷泉露台(R13)。'
       },
       {
         id: 'p7',
-        pinLabel: 'P7 沙滩影院',
-        badge: 'P7 · 南湾音符花廊 & 樱盐沙滩夜场',
-        title: '南湾踩踩音符花廊 & 樱盐沙滩星空影院',
+        pinLabel: 'P8 樱盐沙滩星空影院',
+        badge: 'P8 · 穿BA1花桥拱门直抵粉白海岸夜场',
+        title: '南湾樱盐沙滩露天星空影院 & 东翼 2F 海角星语露台',
         img: './assets/scene_p7_beach_cinema.jpg',
-        coord: '(89, 124) · 1F 樱盐沙滩 · I7~J8',
-        focusId: 'plaza',
-        pinX: 46.5, pinY: 85.0,
+        coord: '(89, 125) · 1F 樱盐沙滩 · J7~J10',
+        focusId: 'park5',
+        pinX: 64.5, pinY: 86.5,
         timeTag: '✨ 星河夜晚 · 21:00 · 松塔星座',
-        desc: '从中央露卡树广场跨花桥沿 5 格宽粉蓝棋格大道南下，脚踏发光音乐地砖奏响旋律、穿过玫瑰拱门直达粉白樱盐沙滩——在海浪与萤火虫陪伴下，与好友在木甲板露天影院共赏星空电影！',
-        decor: '『踩踩音符地(6×6)』+ 花野栖居拱门 + 樱盐沙滩『沙滩影院地(12×12)』(星空露天影院/爆米花车/菇木圆凳×5)；周边保留 85% 净沙滩供赶海。'
+        desc: '穿过 BA1 花穹高架桥拱门沿音符大道走到尽头，即是粉白梦幻的樱盐沙滩木甲板露天影院；东侧海岸角同步新增 2F 挑高海角心愿喷泉花园(公园⑤)，保留 85% 净沙滩供全图鉴赶海！',
+        decor: '『沙滩影院地(12×12)』(星空露天影院/爆米花车/菇木圆凳×5) + 东翼公园⑤ R13(1→2F)海角心愿池与百子莲花坡。'
       }
     ];
 
     const ALL_LIGHTBOX = [
       {
-        title: '禾夏「浮光十院」3D 微缩绘本效果图地图（全景鸟瞰）',
-        sub: '1:1 对应 169×140 禾夏海岸线与八大创新分隔分区 · 可与工程网格蓝图对照使用',
+        title: '禾夏「浮光立体城」v3.0 微缩绘本全景效果图地图',
+        sub: '集成 4座高架桥拱门 + 3座下沉剧场/迷宫/竹院 + 3座休闲花园 + 33处+1F合规坡道',
         img: './assets/rendered_aerial_map.jpg',
-        dl: 'hexia-3d-rendered-map.jpg'
+        dl: 'hexia-v3-3d-rendered-map.jpg'
       },
       ...SCENES.map(s => ({
         title: s.title,
         sub: `${s.coord} · ${s.timeTag}`,
         img: s.img,
-        dl: `${s.id}.jpg`
+        dl: `${s.id}-v3.jpg`
       }))
     ];
 
-    // Theme
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    const savedTheme = localStorage.getItem('hexia_theme');
+    if (savedTheme) document.documentElement.setAttribute('data-theme', savedTheme);
+    else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
       document.documentElement.setAttribute('data-theme', 'dark');
     }
     document.getElementById('themeBtn').onclick = () => {
-      const cur = document.documentElement.getAttribute('data-theme');
-      document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('hexia_theme', next);
     };
 
-    let activeId = 'p1';
+    let activeId = 'ba1';
     let lbIndex = 0;
 
     // Render Pins on Aerial Map
@@ -485,7 +513,7 @@
       if (e.key === 'ArrowRight') openLightbox(lbIndex + 1);
     });
 
-    selectScene('p1');
+    selectScene('ba1');
   </script>
 </body>
 </html>

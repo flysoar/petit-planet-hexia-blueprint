@@ -1,46 +1,53 @@
-# 《星布谷地 Petit Planet》禾夏·浮光十院 — 169×140 施工蓝图 & 实机风效果图
+# 《星布谷地 Petit Planet》禾夏·浮光立体城 v3.0 — 169×140 施工蓝图 & 实机风效果图
 
-> 专为《星布谷地》**禾夏星系（满级 40 级露卡树）**打造的**拍照打卡 × 全生态刷新双修版**全星布局规划，集成 **1:1 真实网格施工图 + 3D 绘本效果图地图 + 7 大场景近似实机渲染预览**。
+> 专为《星布谷地》**禾夏星系（满级 40 级露卡树）**打造的 **v3.0 立体桥拱门 × 下沉公园 × 逐层合规坡道 × 全生态刷新** 全星规划，集成 **1:1 真实网格施工图 + v3.0 3D 绘本全景地图 + 9 大立体场景近似实机渲染预览**。
 
 ## 🌐 在线交互站点（GitHub Pages）
 
 手机 / 电脑免安装直开，100% 零外部 CDN 依赖：
 
-- **🎨 实机风 3D 效果图 & 交互绘本地图画廊**：https://flysoar.github.io/petit-planet-hexia-blueprint/gallery.html
-- **📐 主蓝图（169×140 逐格方块 + 7色路网 + 鱼虫花矿刷新视图）**：https://flysoar.github.io/petit-planet-hexia-blueprint/
+- **🎨 v3.0 实机风 3D 效果图 & 9大机位交互绘本地图画廊**：https://flysoar.github.io/petit-planet-hexia-blueprint/gallery.html
+- **📐 v3.0 主蓝图（169×140 逐格方块 + 4座高架桥拱门 + 33处`+1F`合规坡 + 6大下沉公园 + 生态视图）**：https://flysoar.github.io/petit-planet-hexia-blueprint/
+- **📖 完整文字施工总册（含地形连续拔高/单层坡道/桥拱门净空底层规则）**：https://flysoar.github.io/petit-planet-hexia-blueprint/plan.html （源码见 [PLAN.md](./PLAN.md)）
 - **🗂️ 4 套初期风格方案对比网页**：https://flysoar.github.io/petit-planet-hexia-blueprint/four-schemes.html
-- **📖 完整文字施工总册与逐院家具清单（网页排版版）**：https://flysoar.github.io/petit-planet-hexia-blueprint/plan.html （源码见 [PLAN.md](./PLAN.md)）
 
 ---
 
-## 🗺️ 全星 3D 绘本效果图地图（1:1 对应 169×140 布局）
+## 🗺️ v3.0 全星 3D 绘本全景效果图地图（空闲草地全满铺下沉剧场/迷宫/竹院/花园）
 
-![禾夏浮光十院 3D 绘本效果图地图](./assets/rendered_aerial_map.jpg)
+![禾夏浮光立体城 v3.0 3D 绘本效果图地图](./assets/rendered_aerial_map.jpg)
 
 ---
 
-## 📸 核心打卡机位近似实机 3D 效果图预览
+## 📸 九大立体分区近似实机 3D 效果图预览
 
-| P1 北境 7F 云端裂谷吊桥 & 万象圣殿 | P2 西北 5F 松泉高山湖 & 3F 桃林叠瀑 |
+| BA1 南湾 3F 花穹高架桥门 & 左右下沉音乐剧场/睡莲迷宫 | P1 北境「双桥叠瀑」(3F石拱门 + 7F吊桥 + 逐层之字天梯) |
 | :---: | :---: |
-| ![P1 云端吊桥](./assets/scene_p1_bridge_sanctuary.jpg) | ![P2 松泉叠瀑](./assets/scene_p2_onsen_peach_waterfall.jpg) |
+| ![BA1 花穹桥门与双下沉公园](./assets/scene_ba1_sunken_parks.jpg) | ![P1 双桥叠瀑](./assets/scene_p1_bridge_sanctuary.jpg) |
 
-| P4 热贝尔萤石一线天矿谷 | P5 绵朵莉 360° 镜湖花屿童话岛 |
+| BA2 西南下町 3F 红砖拱桥城门 & 格连商业花街 | BA4 西翼 3F 绿意铁桥拱门 & 1F 下沉翠竹流觞禅院 |
 | :---: | :---: |
-| ![P4 萤石矿谷](./assets/scene_p4_fluorite_canyon.jpg) | ![P5 镜湖花屿](./assets/scene_p5_mirror_island.jpg) |
+| ![BA2 红砖拱桥花街](./assets/scene_shop_harbor_street.jpg) | ![BA4 下沉翠竹禅院](./assets/scene_ba4_sunken_bamboo.jpg) |
 
-| P6 东翼三阶花海风车梯田 & 杂交圃 | 西南格连下町红砖花街 & 海岬灯塔 |
+| P2 西北 5F 松泉高山冷水湖 & 四叠合规登山道 | P4 热贝尔 4F 垂直陡崖萤石一线天矿谷 |
 | :---: | :---: |
-| ![P6 风车梯田](./assets/scene_p6_windmill_terraces.jpg) | ![商港花街](./assets/scene_shop_harbor_street.jpg) |
+| ![P2 松泉叠瀑](./assets/scene_p2_onsen_peach_waterfall.jpg) | ![P4 萤石矿谷](./assets/scene_p4_fluorite_canyon.jpg) |
 
-| P7 南湾音符花廊 & 樱盐沙滩星空影院 |
+| P5 绵朵莉 360° 镜湖花屿童话岛 | P6 东翼 1→2→3F 三阶风车梯田 & 10×8 杂交花圃 |
+| :---: | :---: |
+| ![P5 镜湖花屿](./assets/scene_p5_mirror_island.jpg) | ![P6 风车梯田](./assets/scene_p6_windmill_terraces.jpg) |
+
+| P8 南湾樱盐沙滩露天星空影院 |
 | :---: |
-| ![P7 沙滩影院](./assets/scene_p7_beach_cinema.jpg) |
+| ![P8 沙滩影院](./assets/scene_p7_beach_cinema.jpg) |
 
 ---
 
-## ✨ 核心设计亮点
+## ✨ v3.0 核心升级与底层规则校验亮点
 
-- **真实禾夏网格与负荷校验**：`169 × 140` 真实海岸线（可建草地 `16,340` 格），按 `16×16` 划分为 `A1 ~ L13` 负荷区块，**全岛最高负荷 `7,200 / 10,000`**。
-- **8 种创新住宅分隔**：11 栋住宅（自宅 + 10 友邻）间距 `14~24` 格，覆盖 360° 湖心浮岛、5F→3F 叠瀑幕墙、U 型一线天萤石谷、7F 高空裂谷吊桥、分叉双溪夹洲、三阶水渠风车梯田、下沉绿洲盆地、临海悬崖挑台。
-- **全生态刷新兼顾**：纯景观河道控宽 `2` 格零刷鱼不占配额；定向配齐 **5F `6×6` 高山冷水湖、1F `6×5` 瀑布潭、1F `8×8` 平原静水湖、2F `3×16` 活水溪湾** 四大刷鱼池 + 18 格甲虫林 + 10×8 棋盘留空杂交花圃 + 4F 集中控矿雪球坪。
+- **地形连续层高与单层坡道 100% 合规校验**：
+  - **悬崖承重（`V-MTN-03`）**：`1F` 平地可直接垂直拔高至 `2F / 3F / 4F`（最多 3 层垂直峭壁无需留阶）；`5F ~ 10F` 严格遵守 `3×3` 九宫格高度差 `≤ 3` 层退台规则（零违规侵蚀）。
+  - **单层坡道（`heightDrop = 1`）**：全游戏 9 款斜坡/石阶均只能跨连续相邻两层（`+1F`）。v3.0 全岛 **33 处坡道 100% 校验为严格 `+1F` 连续过渡**，多层高台均配齐之字观景中转腰台。
+  - **高架桥立体拱门（`waterSpan 3~6` + 净高 `≥ 2` 层）**：利用 `3F` 崖墩横跨 `3~5` 格宽 `1F` 大道架设 **4 座可穿行高架桥拱门（`BA1` 花穹桥门、`BA2` 红砖钟楼街门、`BA3` 飞瀑石拱门、`BA4` 绿意铁桥禅门）**，满足角色桥下通行净高（`> 1.25` 层不挡头）。
+- **六大主题造景公园填满闲置空地**：新增 **下沉式星光露天音乐剧场、下沉式莫奈睡莲迷宫花园、下沉式翠竹流觞禅院茶园、海风假日野餐&飞行棋游乐园、樱盐海角星语许愿露台、晨曦果香林间野餐苑**，全岛最高区块负荷仅 **`7,325 / 10,000`**。
+- **全生态零冲突满刷**：纯景观河道控宽 `2` 格零刷鱼；配齐 **5F `6×6` 高山冷水湖、1F `6×5` 下沉瀑布潭、1F `8×8` 平原静水湖、2F `3×16` 活水溪湾** + 30格甲虫果林带 + `10×8` 棋盘杂交花圃 + 4F 集中控矿坪，且每个可建区块均保留 **`≥ 66` 格自然草地**永久防吞砖。
