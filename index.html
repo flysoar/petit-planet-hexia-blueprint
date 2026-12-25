@@ -125,9 +125,10 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
           </p>
         </div>
         <div class="row-left">
-          <a href="./four-schemes.html" class="btn">🗂️ 查看4套方案对比版</a>
-          <a href="./PLAN.md" class="btn">📖 完整Markdown施工总册</a>
-          <button id="themeBtn" class="btn">🌙 切换深浅色</button>
+          <a href="./gallery.html" class="btn active">🎨 实机效果图 &amp; 绘本地图</a>
+          <a href="./four-schemes.html" class="btn">🗂️ 4套初期方案</a>
+          <a href="./PLAN.md" class="btn">📖 施工总册</a>
+          <button id="themeBtn" class="btn">🌙 深浅色</button>
         </div>
       </div>
 
@@ -240,6 +241,35 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
             <p id="cardPhoto" class="sub" style="font-size:12px;line-height:1.6;"></p>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Rendered Aerial Map & Near-In-Game Scenic Preview Strip -->
+    <div class="card">
+      <div class="row" style="margin-bottom:10px;">
+        <div>
+          <h2>🎨 近似实机 3D 效果图地图 &amp; 打卡实景预览</h2>
+          <p class="sub">左侧为 1:1 对应的 3D 绘本全景效果图地图，右侧为各分区实机风渲染预览，点击任意图片可进入全屏热点画廊</p>
+        </div>
+        <a href="./gallery.html" class="btn active">✨ 进入完整交互效果图画廊 →</a>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+        <a href="./gallery.html" style="text-decoration:none;color:inherit;border:1px solid var(--border);border-radius:10px;overflow:hidden;display:block;">
+          <img src="./assets/rendered_aerial_map.jpg" alt="3D绘本效果图地图" style="width:100%;aspect-ratio:16/10;object-fit:cover;display:block;" loading="lazy" />
+          <div style="padding:7px 10px;font-size:12px;font-weight:700;">🗺️ 全星 3D 绘本效果图地图（带可点热点）</div>
+        </a>
+        <a href="./gallery.html" style="text-decoration:none;color:inherit;border:1px solid var(--border);border-radius:10px;overflow:hidden;display:block;">
+          <img src="./assets/scene_p1_bridge_sanctuary.jpg" alt="P1北境云端吊桥" style="width:100%;aspect-ratio:16/10;object-fit:cover;display:block;" loading="lazy" />
+          <div style="padding:7px 10px;font-size:12px;font-weight:700;">🌉 P1 北境 7F 云端裂谷吊桥 &amp; 万象圣殿</div>
+        </a>
+        <a href="./gallery.html" style="text-decoration:none;color:inherit;border:1px solid var(--border);border-radius:10px;overflow:hidden;display:block;">
+          <img src="./assets/scene_p5_mirror_island.jpg" alt="P5镜湖花屿童话岛" style="width:100%;aspect-ratio:16/10;object-fit:cover;display:block;" loading="lazy" />
+          <div style="padding:7px 10px;font-size:12px;font-weight:700;">🏝️ P5 绵朵莉 360° 镜湖花屿童话岛</div>
+        </a>
+        <a href="./gallery.html" style="text-decoration:none;color:inherit;border:1px solid var(--border);border-radius:10px;overflow:hidden;display:block;">
+          <img src="./assets/scene_p6_windmill_terraces.jpg" alt="P6三阶花海风车梯田" style="width:100%;aspect-ratio:16/10;object-fit:cover;display:block;" loading="lazy" />
+          <div style="padding:7px 10px;font-size:12px;font-weight:700;">🌾 P6 三阶花海风车梯田 &amp; 杂交蝴蝶圃</div>
+        </a>
       </div>
     </div>
 
@@ -827,7 +857,16 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
     document.getElementById('dlMicroBtn').onclick = () => downloadCanvas(microCanvas, `hexia-micro-26x20-${selectedId}.png`);
 
     window.addEventListener('resize', drawAll);
-    selectBuilding('n1', false);
+    const hashMatch = window.location.hash.match(/focus=([a-z0-9_]+)/i);
+    if (hashMatch && BUNDLE.buildings.some(b => b.id === hashMatch[1])) {
+      viewMode = 'all';
+      document.querySelectorAll('#modeSwitch button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'all'));
+      zoom = 2.2;
+      document.querySelectorAll('.zoom-btn').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.zoom) === 2.2));
+      selectBuilding(hashMatch[1], true);
+    } else {
+      selectBuilding('n1', false);
+    }
   </script>
 </body>
 </html>
