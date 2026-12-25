@@ -162,16 +162,16 @@
       <div class="row">
         <div>
           <div class="row-left">
-            <span class="badge">🎨 v3.0 立体桥拱门 &amp; 下沉公园</span>
-            <h1>《星布谷地》禾夏「浮光立体城」v3.0 绘本效果图地图 &amp; 9大机位画廊</h1>
+            <span class="badge" style="background:#0d9488;">☀️🌱 v4.0 太阳朋克 × 商业街 × 生活休息区</span>
+            <h1>《星布谷地》禾夏「太阳朋克浮光生活城」v4.0 绘本地图 &amp; 10大机位画廊</h1>
           </div>
           <p class="sub">
-            基于 v3.0 真实 169×140 布局渲染：4座可穿行高架桥拱门 + 3座下沉庭院剧场 + 6大主题花园 + 33处逐层合规坡道 · 点击地图标点可联动查看并一键跳回施工网格
+            告别全岛纯公园：48格红砖商业街 + 下沉蓝集装箱市集 + 鱼菜共生温室&amp;充能书吧 + 铁桥围炉煮茶驿 + 落日木栈休息站 · 点击地图标点即刻切换实机视角并跳回施工网格
           </p>
         </div>
         <div class="row-left">
-          <a href="./index.html" class="btn primary">📐 返回 169×140 逐格施工蓝图</a>
-          <a href="./plan.html" class="btn">📖 完整文字总册(含地形规则)</a>
+          <a href="./index.html" class="btn primary" style="background:#0d9488;border-color:#0d9488;">📐 返回 169×140 逐格施工蓝图</a>
+          <a href="./plan.html" class="btn">📖 完整总册(含真实家具配单)</a>
           <a href="./four-schemes.html" class="btn">🗂️ 4套初期方案</a>
           <button id="themeBtn" class="btn">🌙 深浅色</button>
         </div>
@@ -184,47 +184,47 @@
       <div class="card" style="display:flex;flex-direction:column;gap:10px;">
         <div class="row">
           <div>
-            <h2>🗺️ 禾夏「浮光立体城」v3.0 微缩绘本全景效果图地图</h2>
-            <p class="sub">全岛空闲草地已满铺下沉剧场、睡莲迷宫、翠竹禅院与棋盘乐园 · 点击任意打卡标点切换右侧实机视角</p>
+            <h2>🗺️ 禾夏「太阳朋克浮光生活城」v4.0 微缩全景绘本地图</h2>
+            <p class="sub">生态与人造物温柔共生：集装箱市集、红砖拱桥街、鱼菜温室、风车水车与海风休息站一目了然</p>
           </div>
           <div class="row-left">
             <button id="togglePinsBtn" class="btn">📍 隐藏标注(看纯净图)</button>
             <button id="zoomMapBtn" class="btn">🔍 放大全屏</button>
-            <a href="./assets/rendered_aerial_map.jpg" download="hexia-v3-3d-rendered-map.jpg" class="btn">⬇️ 下载绘本地图</a>
+            <a href="./assets/rendered_aerial_map.jpg" download="hexia-v4-solarpunk-map.jpg" class="btn">⬇️ 下载绘本地图</a>
           </div>
         </div>
 
         <div id="mapStage" class="map-box">
-          <img src="./assets/rendered_aerial_map.jpg" alt="禾夏浮光立体城 v3.0 3D 微缩绘本效果图地图" />
+          <img src="./assets/rendered_aerial_map.jpg" alt="禾夏太阳朋克浮光生活城 v4.0 3D 微缩绘本地图" />
         </div>
 
         <div class="note-banner">
-          <b>💡 v3.0 立体造景核验说明：</b>全岛所有高架桥拱门均满足「3F 桥墩跨 1F 穿行道路（净高 2 层不挡头）」底层碰撞规则，全部 33 处斜坡/石阶均严格按「连续相邻两层（+1F）」配置并留有观景中转腰台。实际数格施工请点击「跳转网格施工图定位此区」对照 169×140 精确坐标。
+          <b>☀️🌱 太阳朋克造景说明：</b>图中所有商业摊位、集装箱咖啡、贩卖机、太阳能充能书柜、鱼菜共生架、风车与水车均对应《星布谷地》实机可制作家具；4 座高架桥拱门均满足「3F 桥跨 1F 街（净高 2 层不撞头）」，34 处斜坡 100% 严格按「连续相邻两层（+1F）」配置。
         </div>
       </div>
 
       <!-- Right: Active Scene Spotlight -->
       <div class="card" style="display:flex;flex-direction:column;gap:12px;">
         <div class="row">
-          <span id="spBadge" class="badge-sec">BA1 · 南湾花穹桥门 &amp; 双下沉公园</span>
-          <span id="spCoord" class="sub mono" style="margin:0;">坐标 (89, 105) · 1F~3F</span>
+          <span id="spBadge" class="badge-sec">太阳朋克双核 · 商业市集 &amp; 鱼菜书吧</span>
+          <span id="spCoord" class="sub mono" style="margin:0;">坐标 (89, 108) · 1F~3F</span>
         </div>
-        <h2 id="spTitle">BA1 · 南湾3F花穹高架桥门 &amp; 左右下沉音乐剧场 / 睡莲迷宫</h2>
+        <h2 id="spTitle">下沉蓝集装箱咖啡市集 ⇄ 3F花藤连廊桥 ⇄ 鱼菜共生温室&amp;充能书吧</h2>
 
         <div id="spImgWrap" class="spotlight-img-wrap" title="点击放大全屏查看">
           <img id="spImg" src="./assets/scene_ba1_sunken_parks.jpg" alt="场景效果图" />
-          <span id="spTimeTag" class="spotlight-tag">☀️ 黄金午后 · 3F高架花桥跨1F音符大道</span>
+          <span id="spTimeTag" class="spotlight-tag">☀️ 暖金斜阳 · 烟火市集与清洁科技共生</span>
         </div>
 
         <p id="spDesc" class="sub" style="font-size:13px;line-height:1.65;color:var(--fg);margin:0;"></p>
 
         <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);font-size:12px;">
-          <div style="font-weight:700;margin-bottom:4px;">🪴 对应游戏内立体结构与家具配置：</div>
+          <div style="font-weight:700;margin-bottom:4px;">🛠️ 对应游戏内真实家具组合（人造物 × 自然生态）：</div>
           <div id="spDecor" style="color:var(--muted);line-height:1.6;"></div>
         </div>
 
         <div class="row" style="margin-top:auto;">
-          <a id="spJumpGrid" href="./index.html#focus=park1" class="btn primary">📐 跳转网格施工图定位此区 →</a>
+          <a id="spJumpGrid" href="./index.html#focus=park1" class="btn primary" style="background:#0d9488;border-color:#0d9488;">📐 跳转网格施工图定位此街区 →</a>
           <div class="row-left">
             <button id="spLightboxBtn" class="btn">🔍 大图预览</button>
             <a id="spDownload" href="./assets/scene_ba1_sunken_parks.jpg" download class="btn">⬇️ 保存原图</a>
@@ -233,14 +233,14 @@
       </div>
     </div>
 
-    <!-- Full 9-Scene Gallery Grid -->
+    <!-- Full 10-Scene Gallery Grid -->
     <div class="card" style="display:flex;flex-direction:column;gap:12px;">
       <div class="row">
         <div>
-          <h2>📸 九大立体分区近似实机 3D 效果图全集（含 4 座高架桥拱门 &amp; 3 座下沉公园）</h2>
-          <p class="sub">点击任意卡片高亮地图位置，双击或点「放大」进入沉浸式全屏画廊（支持键盘 ← / → 切换）</p>
+          <h2>📸 十大太阳朋克生活街区、休息驿站与生态奇观 3D 效果图全集</h2>
+          <p class="sub">点击任意卡片高亮地图位置，双击或点「放大」进入全屏画廊（支持键盘 ← / → 切换）</p>
         </div>
-        <span class="badge-sec">共 10 张高清渲染图（1 张 v3.0 绘本全景地图 + 9 张立体实机视角）</span>
+        <span class="badge-sec">共 11 张高清渲染图（1 张太阳朋克全景地图 + 10 张生活实机视角）</span>
       </div>
       <div id="galleryGrid" class="gallery-grid"></div>
     </div>
@@ -267,135 +267,148 @@
     const SCENES = [
       {
         id: 'ba1',
-        pinLabel: 'BA1 花穹桥门&下沉剧场',
-        badge: 'v3.0 立体王牌① · 3F高架花桥跨1F大道 + 双翼下沉公园',
-        title: '南湾 3F 花穹凯旋桥门 & 下沉星光音乐剧场 / 莫奈睡莲迷宫',
+        pinLabel: '🏪集装箱市集&🌱鱼菜书吧',
+        badge: '太阳朋克灵魂双核 · 3F花藤连廊桥串联商业与轻科技',
+        title: '下沉式蓝集装箱咖啡市集 ⇄ 3F花藤连廊桥 ⇄ 鱼菜共生温室&充能书吧',
         img: './assets/scene_ba1_sunken_parks.jpg',
-        coord: '(89, 105) · 1F下沉~3F桥顶 · I6~J8',
+        coord: '(89, 108) · 1F下沉街区~3F连廊桥 · I6~J8',
         focusId: 'park1',
-        pinX: 52.2, pinY: 71.5,
-        timeTag: '☀️ 黄金午后 · 16:30 · 桥上观海/桥下穿行',
-        desc: '1F 粉蓝棋格音符大道从 3F 悬空『花野栖居花桥(BA1)』正下方穿洞而过（2层净高丝滑通行）直望樱盐大海；左侧阶梯草坡环抱 1F 下沉式星光三角钢琴与竖琴舞台，右侧绿篱回廊围合 1F 下沉式莫奈睡莲镜池与白亭茶座！',
-        decor: '3F 花野栖居花桥(BA1, 跨5格) + 公园①下沉琴台(三角钢琴/竖琴/留声机/R14s下沉阶) + 公园②下沉睡莲迷宫(2×8零刷鱼镜池/绿野花园亭/R15s下沉阶)。'
-      },
-      {
-        id: 'p1',
-        pinLabel: 'P1 双桥叠瀑圣殿',
-        badge: 'v3.0 立体王牌② · 3F石拱门 + 7F吊桥 + 双翼6阶合规天梯',
-        title: '北境「双桥叠瀑」：3F 森罗石拱门、7F 云端吊桥与逐层之字天梯',
-        img: './assets/scene_p1_bridge_sanctuary.jpg',
-        coord: '(89, 56) · 1F水院 / 3F拱桥 / 7F吊桥 · C6~F7',
-        focusId: 'myhouse',
-        pinX: 52.0, pinY: 27.5,
-        timeTag: '☀️ 清晨金光 · 07:30 · 三层立体同框',
-        desc: '前景 1F 星石步道穿过 3F『公园拱桥(BA3)』石拱门进入三面峭壁围合的 1F 下沉飞瀑深潭；左右双翼各以 6 段严格 +1F 的连续石阶配观景花台之字攀升至 7F 自宅与万象馆，头顶 7F 精准 6 格跨度『简木吊桥(B5)』与 10F 双子雪峰凌空飞架！',
-        decor: '3F 公园拱桥门(BA3) + 1F 6×5 下沉瀑布刷鱼潭(鱼点②) + 西翼 R6a~f / 东翼 R7a~f 共12段严格+1F之字台阶 + 7F 简木吊桥(B5) + 自宅/万象馆。'
+        pinX: 52.5, pinY: 79.0,
+        timeTag: '☀️ 暖金午后 · 16:40 · 烟火市集 × 生态科技',
+        desc: '拒绝空旷死板的纯公园！左侧 1F 下沉红砖内街是用藤蔓包裹的『街区蓝集装箱』精品咖啡屋、烘焙鲜花市集摊与美食推车，2F 骑楼设公共休息长椅与发光『露芽星立柱钟』；跨过 3F 花藤连廊桥(BA1)，右侧是以 2×8 净水渠滋养『鱼菜共生种植架』的阳光中庭与『泊光充能书柜』共享阅读休息吧！',
+        decor: '街区蓝集装箱(3×2) + 星空街展台×3 + 美食展推车×2 + 露芽星立柱钟 + 街头公共座椅 | 鱼菜共生种植架×3 + 温室暖灯 + 泊光充能书柜×2 + 泊光饮水机。'
       },
       {
         id: 'ba2',
-        pinLabel: 'BA2 红砖拱桥花街',
-        badge: 'v3.0 立体王牌③ · 3F欧式钟楼红砖拱桥跨1F商业街',
-        title: '格连下町红砖花街 & 3F 复古街区拱桥城门',
+        pinLabel: '🏪红砖商业街&BA2拱桥',
+        badge: '48格连贯烟火商业街 · 3F藤蔓红砖拱桥跨1F步行街',
+        title: '格连红砖外摆商业主街 & 3F 泊光复古拱桥城门',
         img: './assets/scene_shop_harbor_street.jpg',
-        coord: '(59, 108) · 1F花街 / 3F拱桥门 · I4~J5',
+        coord: '(52, 108) · 1F商业街 / 3F拱桥门 · I4~J5',
         focusId: 'shop',
-        pinX: 21.8, pinY: 75.5,
-        timeTag: '🌇 落日暖灯 · 17:45 · 欧洲立体街谷',
-        desc: '访客下船走过格连商店暖光橱窗与红白遮阳伞露天咖啡座，前方 4 格宽 1F 井格红砖大道直接从 3F『复古街区拱桥(BA2)』石拱城门下穿过；两侧配 R16a/b 连续单层石阶登上 3F 街角望海露台。',
-        decor: '3F 复古街区拱桥(BA2, 跨4格1F红砖街) + R16a(1→2F)+R16b(2→3F)合规双段石阶 + 格连商店(7×7) +『户外餐厅地(10×10)』+ 复古红邮筒。'
+        pinX: 30.5, pinY: 73.0,
+        timeTag: '🌇 落日街灯 · 17:30 · 浓郁小镇生活感',
+        desc: '访客下船顺 4 格宽井格红砖街漫步：格连商店门前摆满冰镇汽水木箱、小卖部报刊架、花箱绿植包边的街头自动贩卖机与绿伞露天咖啡座；街道径直从爬满常春藤的 3F『复古街区拱桥(BA2)』正下方穿过，无缝汇入东段下沉集装箱市集！',
+        decor: '格连商店(7×7) +『户外餐厅地(10×10)』+ 小卖部报刊架 + 小卖部饮料箱 + 街头贩卖机(绿植包边) + 3F 复古街区拱桥(BA2) + R16a/b 单层石阶。'
+      },
+      {
+        id: 'rest4',
+        pinLabel: '☕落日木栈冷饮休息站',
+        badge: '海风慢生活休息区 · 2F光能藤架木甲板 + 1F湖畔写生吧',
+        title: '西海 2F 落日木栈道冷饮充能休息站 & 1F 湖畔露天写生角',
+        img: './assets/scene_sunset_rest_lounge.jpg',
+        coord: '(24, 89) · 1F湖岸~2F观海木甲板 · H3~H4',
+        focusId: 'park4',
+        pinX: 16.5, pinY: 53.5,
+        timeTag: '🌅 金粉落日 · 17:45 · 吹海风喝汽水发呆',
+        desc: '把原本生硬的空地改成旅人最爱停留的海风公共休息站：顺 R18(1→2F) 浅木梯登上 2F 温暖木栈道，藤蔓透光凉棚下配备弧形长椅、绿植包裹的微光街头贩卖机、太阳能『泊光充能书柜』与直饮水机；1F 亲水甲板面向 8×8 静水大湖支起两座风景写生画架与留声机。',
+        decor: '经典木纹砖甲板 + 露芽星双人座椅×2 + 街头贩卖机 + 泊光充能书柜 + 泊光饮水机 + 画室风光画架×2 + 花野留声机 + R18(1→2F)浅木梯。'
       },
       {
         id: 'ba4',
-        pinLabel: 'BA4 下沉翠竹禅院',
-        badge: 'v3.0 立体王牌④ · 3F绿意铁桥拱门 + 1F下沉曲水茶庭',
-        title: '西翼 3F 绿意铁桥拱门 & 公园③下沉式翠竹流觞禅院',
+        pinLabel: '🍵铁桥围炉煮茶驿站',
+        badge: '社区十字歇脚驿 · 工业锻铁绿桥 × 翠竹围炉煮茶',
+        title: '西翼 3F 绿意铁桥拱门 & 下沉式围炉煮茶邻里邮驿',
         img: './assets/scene_ba4_sunken_bamboo.jpg',
-        coord: '(55, 64) · 1F下沉竹院 / 2F竹廊 / 3F铁桥 · F5',
+        coord: '(55, 64) · 1F下沉茶驿 / 3F绿铁桥 · F5',
         focusId: 'park3',
-        pinX: 33.8, pinY: 46.5,
-        timeTag: '🍃 午后竹影 · 15:30 · 穿桥入禅',
-        desc: '将原本西中部的闲置草地雕琢为“外不见园、穿桥入禅”的东方庭院：南口双立 3F 苔石崖墩架起墨绿色『绿意铁桥(BA4)』为门，1F 青石径穿桥而入，步入四周 2F 翠竹围合的下沉茶席与竹涧曲水细渠。',
-        decor: '3F 绿意铁桥拱门(BA4, 跨4格) + R17s(1→2F)青石阶 + 2×5 零刷鱼曲水细渠 +『裁荷清幽地』茶席 + 竹涧流水台 + 2F 留草防吞砖翠竹环。'
+        pinX: 34.0, pinY: 42.5,
+        timeTag: '🍃 午后茶烟 · 15:30 · 锻铁与翠竹共生',
+        desc: '工业风墨绿锻铁拱桥(BA4)与青苔翠竹自然融合，桥下 1F 石板路直入社区日常歇脚点：友邻们在此围着两炉热气腾腾的『得闲茶炉』煮茶闲聊、查看『街头信息牌』上的社区便民公告、顺手往绿邮筒投递明信片。',
+        decor: '3F 绿意铁桥拱门(BA4) + 得闲茶炉×2 + 得闲茶桌 + 街头信息牌(社区公告板) + 街巷绿邮筒 + 泊光饮水机 + 露芽星双人座椅 + R17s(1→2F)石阶。'
       },
       {
-        id: 'p2',
-        pinLabel: 'P2 松泉四叠飞瀑',
-        badge: 'P2 · 立体⑦ 5F→4F→3F→2F 四阶合规登山道 & 高山湖',
-        title: '西北松泉高山冷水湖 & 桃林演武四叠崖院',
-        img: './assets/scene_p2_onsen_peach_waterfall.jpg',
-        coord: '(40, 44) · 2F茶台~5F天池 · C3~D4',
-        focusId: 'n1',
-        pinX: 22.0, pinY: 25.0,
-        timeTag: '🌸 午后春光 · 14:30 · 四叠山泉',
-        desc: 'v3.0 升级为 100% 合规的四段 +1F 登山动线（1F→2F听瀑茶台→3F蛮蛮桃林院→4F云松腰台→5F鹤玉汤宿）：前景是 3F 禾夏花树与梅花桩，抬头即是 5F 6×6 高山冷水湖经 4F 腰台垂落的双叠白练飞瀑！',
-        decor: 'R3a/b + R4a/b 四段严格+1F阶梯 + 5F 6×6高山冷水刷鱼湖(鱼点①) + 照雪栖梅温泉池 + 3F 蛮蛮『侠林休憩地』与 3F 竹涧木桥(B7)。'
-      },
-      {
-        id: 'p4',
-        pinLabel: 'P4 萤石一线天矿谷',
-        badge: 'P4 · 立体⑧ 4F垂直陡崖合围2F幽谷 + 控矿坪',
-        title: '热贝尔萤石一线天矿谷 & 4F 集中控矿山脊',
-        img: './assets/scene_p4_fluorite_canyon.jpg',
-        coord: '(60, 47) · 2F谷底 / 4F垂直崖壁 · C5~D5',
-        focusId: 'n4',
-        pinX: 18.0, pinY: 43.0,
-        timeTag: '🌙 蓝调暮色 · 19:40 · 幽蓝晶光',
-        desc: '充分利用游戏 V-MTN-03「4F 以内可直接垂直陡立」特性，三面 4F 峭壁直接合围出幽深 2F 矿谷，南口经 R2(1→2F) 苍蓝萤石台阶穿发光拱门入谷；北脊 4F 留 66 格净草坪集中刷矿与冬日雪球。',
-        decor: '苍蓝萤石拱门 + R2(1→2F)萤石台阶 +『稀奇石头鉴赏地(6×6)』+ 北脊 4F 11×6 原生陨星控矿草甸。'
-      },
-      {
-        id: 'p5',
-        pinLabel: 'P5 镜湖花屿 & 棋盘园',
-        badge: 'P5 · 立体⑥ 360°镜面护城河孤岛 + 西侧飞行棋野餐园',
-        title: '绵朵莉镜湖花屿童话岛（北望BA4铁桥门 · 西邻棋盘乐园）',
-        img: './assets/scene_p5_mirror_island.jpg',
-        coord: '(55, 71) · 1F 独立湖心岛 · G5',
-        focusId: 'n7',
-        pinX: 33.2, pinY: 60.5,
-        timeTag: '☁️ 晴日柔云 · 11:00 · 童话糖果色',
-        desc: '2 格宽零刷鱼镜面护城河全包围粉蓝棋格童话小岛，北岸 B6 花桥与北侧公园③的 3F 绿意铁桥拱门遥相呼应，西侧紧邻 8×8 绿洲大湖与新增的公园④海风假日飞行棋野餐游乐园！',
-        decor: '花野栖居花桥(B6) +『玩偶灵感取材地(8×8)』+ 偶憩旅行车 + 邻近公园④巨型粉蓝棋盘跷跷板野餐坡。'
+        id: 'p1',
+        pinLabel: 'P1 双桥叠瀑科研圣殿',
+        badge: '北境立体中轴 · 3F引水石拱门 + 7F吊桥 + 生态科研馆',
+        title: '北境「双桥叠瀑」：3F 引水石拱门、7F 云端吊桥与万象生态科研穹顶',
+        img: './assets/scene_p1_bridge_sanctuary.jpg',
+        coord: '(89, 56) · 1F水院 / 3F拱桥 / 7F吊桥 · C6~F7',
+        focusId: 'museum',
+        pinX: 52.5, pinY: 26.5,
+        timeTag: '☀️ 清晨金光 · 07:30 · 生态与天文科研圣殿',
+        desc: '1F 星石步道穿 3F『公园拱桥(BA3)』进入下沉飞瀑深潭；双翼各以 6 段严格 +1F 之字台阶配露芽生态灯台攀升至 7F 自宅与玻璃穹顶万象科研圣殿，头顶 7F 精准 6 格跨度『简木吊桥(B5)』飞架雪峰之间！',
+        decor: '3F 公园拱桥(BA3) + 1F 6×5 瀑布刷鱼潭 + 双翼 12 段+1F合规台阶 + 7F 简木吊桥(B5) + 万象馆前『观穹望远镜』『小星球研究仪』。'
       },
       {
         id: 'p6',
-        pinLabel: 'P6 三阶风车梯田',
-        badge: 'P6 · 立体⑩ 1→2→3F 逐层梯田 + 风车杂交花圃 + 果香林苑',
-        title: '东翼 30×3 三阶花海风车梯田 & 10×8 蝴蝶杂交花圃',
+        pinLabel: '🌾风能水车梯田&早市',
+        badge: '太阳朋克清洁农业 · 3F玻璃温室 + 2F大风车 + 1F水车 + 2F海角早市',
+        title: '东翼风能大风车 & 水能木水车三阶循环梯田（直供海角农夫果饮早市）',
         img: './assets/scene_p6_windmill_terraces.jpg',
-        coord: '(107, 77) · 1F~3F · E9~I10',
+        coord: '(118, 76) · 1F水车~3F温室 · E9~J10',
         focusId: 'farm2',
-        pinX: 79.0, pinY: 48.0,
-        timeTag: '🌾 黄金午后 · 16:00 · 田园牧歌',
-        desc: '由 R11(1→2F) 自然草坡与 R12(2→3F) 浅木梯逐层串联 90 格跨区块景观梯田，东岸配白色麦田大风车、10×8 棋盘留空杂交育花圃，向北衔接公园⑥晨曦果香苑，向南延伸至公园⑤ 2F 樱盐海角许愿露台！',
-        decor: '3×30格跨区块耕地(最高负荷7,325/10,000) +『秋日谷仓地』+『10×8棋盘杂交花圃』+ 公园⑤ 2F 心愿喷泉露台(R13)。'
+        pinX: 81.0, pinY: 46.0,
+        timeTag: '🌾 晴朗午后 · 16:00 · 清洁风力与水力农业',
+        desc: '太阳朋克生产闭环：3F 缇卡阳光玻璃育苗温室、2F 洁白『麦田大风车』(风能)与 10×8 蝴蝶杂交花圃、1F 转动『风静听溪流水车』(水能)与生态堆肥稻田逐层跌落，收获果蔬直供东南 2F 海角农夫早市与鲜榨果饮露台！',
+        decor: '3×30格跨区块梯田 + 麦田大风车 + 风静听溪流水车 + 温室种植架/暖灯 + 10×8棋盘杂交圃 + 东南2F农夫早市『星空街展台×2』。'
       },
       {
-        id: 'p7',
-        pinLabel: 'P8 樱盐沙滩星空影院',
-        badge: 'P8 · 穿BA1花桥拱门直抵粉白海岸夜场',
-        title: '南湾樱盐沙滩露天星空影院 & 东翼 2F 海角星语露台',
+        id: 'p2',
+        pinLabel: 'P2 地热松泉&半山茶台',
+        badge: '西北四叠合规步道 · 5F地热高山湖 + 3F武馆 + 2F听瀑茶歇',
+        title: '西北地热松泉高山湖汤宿 & 2F 半山听瀑果米糕茶歇台',
+        img: './assets/scene_p2_onsen_peach_waterfall.jpg',
+        coord: '(40, 44) · 2F茶歇台~5F地热湖 · C3~D4',
+        focusId: 'n1',
+        pinX: 21.5, pinY: 22.5,
+        timeTag: '🌸 午后春光 · 14:30 · 地热汤泉飞瀑',
+        desc: '天然地热温泉与 5F 6×6 高山冷水刷鱼湖共生，山泉经 4F 腰台双叠垂落 3F 蛮蛮花树演武院，南口 2F 中转台增设竹椅与三色果米糕半山茶歇角（全程 4 段严格 +1F 台阶衔接）。',
+        decor: 'R3a/b + R4a/b 四段+1F阶梯 + 5F 6×6高山冷水湖(鱼点①) + 照雪栖梅温泉池 + 2F/3F『侠林休憩地』果米糕茶座。'
+      },
+      {
+        id: 'p4',
+        pinLabel: 'P7 萤石晶能手作矿谷',
+        badge: '清洁晶石工坊 · 4F垂直陡崖合围2F晶能谷 + 控矿坪',
+        title: '热贝尔萤石晶能手作工坊谷 & 4F 原生控矿草甸',
+        img: './assets/scene_p4_fluorite_canyon.jpg',
+        coord: '(60, 47) · 2F工坊谷 / 4F矿坪 · C5~D5',
+        focusId: 'n4',
+        pinX: 35.5, pinY: 27.5,
+        timeTag: '🌙 蓝调暮色 · 19:40 · 天然晶能微光',
+        desc: '4F 垂直峭壁三面合围 2F 幽谷，天然发光萤石矿脉与热贝尔的萤雪岩加工台、汽水啵啵灯结合成温暖的晶石手作工坊；北脊 4F 保留 66 格净草坪集中刷矿与雪球。',
+        decor: '苍蓝萤石拱门 + R2(1→2F)萤石阶 + 萤雪岩加工台 + 汽水啵啵灯 +『稀奇石头鉴赏地』+ 4F 11×6 控矿草甸。'
+      },
+      {
+        id: 'p5',
+        pinLabel: '⑦镜湖房车布艺手作岛',
+        badge: '人造房车×花海孤岛 · 2格零刷鱼镜面渠环抱',
+        title: '绵朵莉镜湖偶憩房车 & 露天布艺玩偶手作岛',
+        img: './assets/scene_p5_mirror_island.jpg',
+        coord: '(55, 73) · 1F 独立湖心岛 · G5',
+        focusId: 'n7',
+        pinX: 32.5, pinY: 56.5,
+        timeTag: '☁️ 晴日柔云 · 11:00 · 房车与花海共处',
+        desc: '2 格宽零刷鱼镜面护城河环抱粉蓝棋格小岛，岛上停驻圆润可爱的『毛绒偶憩旅行车』与露天布艺缝纫玩偶台，向北抬头即是 3F 绿意铁桥煮茶驿站。',
+        decor: '花野栖居花桥(B6) + 毛绒偶憩旅行车 + 偶憩玩偶手作台 +『玩偶灵感取材地(8×8)』。'
+      },
+      {
+        id: 'p8',
+        pinLabel: '🎬樱盐沙滩影院&果饮台',
+        badge: '海岸夜生活终点站 · 露天电影爆米花摊 & 东岸鲜果早市',
+        title: '南湾樱盐沙滩星空露天影院（东邻 2F 海角农夫果饮露台）',
         img: './assets/scene_p7_beach_cinema.jpg',
         coord: '(89, 125) · 1F 樱盐沙滩 · J7~J10',
         focusId: 'park5',
-        pinX: 64.5, pinY: 86.5,
-        timeTag: '✨ 星河夜晚 · 21:00 · 松塔星座',
-        desc: '穿过 BA1 花穹高架桥拱门沿音符大道走到尽头，即是粉白梦幻的樱盐沙滩木甲板露天影院；东侧海岸角同步新增 2F 挑高海角心愿喷泉花园(公园⑤)，保留 85% 净沙滩供全图鉴赶海！',
-        decor: '『沙滩影院地(12×12)』(星空露天影院/爆米花车/菇木圆凳×5) + 东翼公园⑤ R13(1→2F)海角心愿池与百子莲花坡。'
+        pinX: 52.5, pinY: 91.5,
+        timeTag: '✨ 星河夜晚 · 21:00 · 爆米花车海滩夜场',
+        desc: '白日在东岸 2F 海角木露台逛农夫早市喝鲜榨果饮，入夜后穿过 BA1 花藤连廊桥来到粉白樱盐沙滩，买一桶海岸爆米花推车的热爆米花，与友邻在木甲板共赏星空露天电影！',
+        decor: '『沙滩影院地(12×12)』(星空露天影院/海岸爆米花车/专业放映机/菇木圆凳×5) + 东侧 2F 海角农夫果饮台(R13)。'
       }
     ];
 
     const ALL_LIGHTBOX = [
       {
-        title: '禾夏「浮光立体城」v3.0 微缩绘本全景效果图地图',
-        sub: '集成 4座高架桥拱门 + 3座下沉剧场/迷宫/竹院 + 3座休闲花园 + 33处+1F合规坡道',
+        title: '禾夏「太阳朋克浮光生活城」v4.0 微缩全景绘本地图',
+        sub: '48格连贯红砖&集装箱商业市集 · 鱼菜共生充能书吧 · 落日木栈休息站 · 风车水车清洁农庄',
         img: './assets/rendered_aerial_map.jpg',
-        dl: 'hexia-v3-3d-rendered-map.jpg'
+        dl: 'hexia-v4-solarpunk-map.jpg'
       },
       ...SCENES.map(s => ({
         title: s.title,
         sub: `${s.coord} · ${s.timeTag}`,
         img: s.img,
-        dl: `${s.id}-v3.jpg`
+        dl: `${s.id}-v4-solarpunk.jpg`
       }))
     ];
 
