@@ -23,9 +23,9 @@
    开启视觉锁定后，按 WASD 平移俯瞰镜头时，后台以 ~7ms 级纯外部桌面画面块匹配自动追踪地面平移，
    并在绿框出现时自动吸附整格/半格相位，常规平移边走边铺路无需手动反复定标！
 
-4. 【🎨 游戏白色网格内“数字填色画板”贴地叠字 (Alt+G) + 鼠标跟随探针气泡 (Alt+P)】
-   - 直接在游戏自带的白色圆角网格中央印出当前子网格对应的层高、水渠/鱼水/瀑布、7色道路与半格跨界标记
-     （所有悬浮窗均开启 Windows `WDA_EXCLUDEFROMCAPTURE`，对人眼清晰可见、对后台截屏完全隐身、100% 点击穿透）。
+4. 【🎯 主面板常驻「地层高度 / 水源 / 路面」探测卡 + 实时 GPS 山水雷达图 + 贴地印字 (Alt+G) & 跟随气泡 (Alt+P)】
+   - 主 HUD 内置常驻探测面板与无遮罩全彩山水网格（未锁定时悬停即可预览，Alt+B 锁定后 25FPS 实时跟随游戏光标）；
+   - 局部透明贴地叠字与光标气泡采用 64-bit `GetAncestor(GA_ROOT)` + `SetLayeredWindowAttributes` 原生渲染，杜绝 Win10/11 黑框 Bug！
 
 5. 【🌐 兼容斜视角 4 点透视定标 (Alt+C × 4) & 蛇形逐行口诀语音报数 (Alt+↓/↑)】
 """
@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 IS_WINDOWS = platform.system() == "Windows"
-TRANSPARENT_KEY = "#010203"
+TRANSPARENT_KEY = "#ff00fe"
 
 LAYER_COLORS = [
     "#b1e291", "#A3D070", "#93c956", "#79c440", "#5cb837",
@@ -74,6 +74,33 @@ Matrix3x3 = List[List[float]]
 Point2D = Tuple[float, float]
 
 
+def _blend_hex(fg_hex: str, bg_hex: str = "#090e1a", keep_fg: float = 0.46) -> str:
+    """纯 Python RGB 混色（替代 Windows Tkinter Canvas 不稳定且易变全黑的 stipple='gray50'）。"""
+    fh = fg_hex.lstrip("#")
+    bh = bg_hex.lstrip("#")
+    if len(fh) != 6 or len(bh) != 6:
+        return fg_hex
+    fr, fg, fb = int(fh[0:2], 16), int(fh[2:4], 16), int(fh[4:6], 16)
+    br, bg, bb = int(bh[0:2], 16), int(bh[2:4], 16), int(bh[4:6], 16)
+    r = max(0, min(255, round(fr * keep_fg + br * (1.0 - keep_fg))))
+    g = max(0, min(255, round(fg * keep_fg + bg * (1.0 - keep_fg))))
+    b = max(0, min(255, round(fb * keep_fg + bb * (1.0 - keep_fg))))
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def _vision_safe_color(hex_col: str) -> str:
+    """确保贴地网格印字颜色绝不与游戏荧光绿框(G-R>=30)或禁放红框(R-G>=72)的视觉识别阈值撞色。"""
+    h = hex_col.lstrip("#")
+    if len(h) != 6:
+        return "#f8fafc"
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    if g >= 180 and (g - r) >= 24 and (g - b) >= 24:
+        return "#38bdf8"  # Shift neon-ish green to crisp sky-cyan
+    if r >= 180 and (r - g) >= 64 and (r - b) >= 64:
+        return "#e879f9"  # Shift pure red/coral to vivid orchid-magenta
+    return hex_col
+
+
 # ==============================================================================
 # 1. Pure-Python Green-Cursor Auto-Detector & Visual Camera-Pan Tracker
 # ==============================================================================
@@ -88,7 +115,11 @@ def _cluster_near_median(pts: List[Tuple[int, int]], radius: int = 240) -> List[
 
 
 def detect_cursor_box_in_bgra(
-    bgra: bytes, width: int, height: int, stride: int = 2
+    bgra: bytes,
+    width: int,
+    height: int,
+    stride: int = 2,
+    ignore_boxes: Optional[Sequence[Tuple[int, int, int, int]]] = None,
 ) -> Optional[Dict[str, Any]]:
     """
     在 BGRA 局部截图中同时检测《星布谷地》建设模式的：
@@ -106,6 +137,14 @@ def detect_cursor_box_in_bgra(
     for y in range(0, height, stride):
         off = y * row_b
         for x in range(0, width, stride):
+            if ignore_boxes:
+                skip = False
+                for (ix0, iy0, ix1, iy1) in ignore_boxes:
+                    if ix0 <= x <= ix1 and iy0 <= y <= iy1:
+                        skip = True
+                        break
+                if skip:
+                    continue
             p = off + (x << 2)
             b = bgra[p]
             g = bgra[p + 1]
@@ -217,6 +256,7 @@ def estimate_pan_delta_luma(
     step: int = 8,
     max_shift: int = 7,
     mask_box: Optional[Tuple[int, int, int, int]] = None,
+    ignore_boxes: Optional[Sequence[Tuple[int, int, int, int]]] = None,
 ) -> Tuple[float, float]:
     if not prev_g or not cur_g:
         return (0.0, 0.0)
@@ -231,7 +271,12 @@ def estimate_pan_delta_luma(
         py = r * step
         for c in range(margin, gw - margin, 2):
             px = c * step
+            # Skip dark overlay pill labels (#090e1a -> B+2G+R = 63) so floating AR labels never affect pan tracking
+            if prev_g[r][c] < 110 or cur_g[r][c] < 110:
+                continue
             if mask_box and (mask_box[0] - 16 <= px <= mask_box[2] + 16) and (mask_box[1] - 16 <= py <= mask_box[3] + 16):
+                continue
+            if ignore_boxes and any((ix0 - 8 <= px <= ix1 + 8) and (iy0 - 8 <= py <= iy1 + 8) for (ix0, iy0, ix1, iy1) in ignore_boxes):
                 continue
             valid_coords.append((r, c))
             vals.append(prev_g[r][c])
@@ -908,7 +953,9 @@ class BlueprintModel:
             return {
                 "valid": False,
                 "coord_line": f"{grid_badge} ({gx}, {gy}) · 超出禾夏地图边界",
-                "elev_line": "地图外区域",
+                "elev_line": "🏔️ 地层高度: 地图外区域",
+                "water_line": "💧 水源情况: 地图外区域",
+                "water_fg": "#94a3b8",
                 "surface_line": "请将绿框停在已知格按 Alt+B 一键重锁",
                 "diff_line": "",
                 "bg": "#1e293b", "fg": "#94a3b8",
@@ -923,30 +970,71 @@ class BlueprintModel:
         coord_line = f"{grid_badge} ({gx},{gy}) [{self.chunk_of(gx, gy)}] · {self.plaza_offset(gx, gy)}"
 
         if z == 0:
-            return {"valid": True, "coord_line": coord_line, "elev_line": "🌊 原生海洋（不可施工）", "surface_line": "外海区域", "diff_line": "🚫 红框禁放：海洋边界锁死" if cursor_kind == "red" else "", "bg": "#0284c7", "fg": "#ffffff"}
+            return {
+                "valid": True, "coord_line": coord_line,
+                "elev_line": "🏔️ 地层高度: 外海海平面 (原生锁死)",
+                "water_line": "💧 水源情况: 🌊 原生海洋（不可施工）", "water_fg": "#38bdf8",
+                "surface_line": "外海区域",
+                "diff_line": "🚫 红框禁放：海洋边界锁死" if cursor_kind == "red" else "",
+                "bg": "#0284c7", "fg": "#ffffff",
+            }
         if z == 1:
-            return {"valid": True, "coord_line": coord_line, "elev_line": "🏖️ 1F 原生沙滩（锁高保护区）", "surface_line": f"🛣️ 铺{ROAD_SHORT[rd]}" if rd > 0 else "保留原生粉白沙滩", "diff_line": "🚫 红框禁放：沙滩锁死不可铲地形/挖水" if cursor_kind == "red" else "", "bg": "#fbcfe8", "fg": "#831843"}
+            return {
+                "valid": True, "coord_line": coord_line,
+                "elev_line": "🏔️ 地层高度: 🏖️ 1F 原生沙滩（锁高保护区）",
+                "water_line": "💧 水源情况: 🏖️ 滨海干沙滩（不可挖水）", "water_fg": "#f9a8d4",
+                "surface_line": f"🛣️ 铺{ROAD_SHORT[rd]}" if rd > 0 else "保留原生粉白沙滩",
+                "diff_line": "🚫 红框禁放：沙滩锁死不可铲地形/挖水" if cursor_kind == "red" else "",
+                "bg": "#fbcfe8", "fg": "#831843",
+            }
         if z == 4:
-            return {"valid": True, "coord_line": coord_line, "elev_line": "🪨 原生礁岸（锁高保护区）", "surface_line": "保留原生海岸礁石", "diff_line": "🚫 红框禁放：礁岸保护区" if cursor_kind == "red" else "", "bg": "#c4b5fd", "fg": "#2e1065"}
+            return {
+                "valid": True, "coord_line": coord_line,
+                "elev_line": "🏔️ 地层高度: 🪨 原生礁岸（锁高保护区）",
+                "water_line": "💧 水源情况: 🪨 海岸礁石（不可挖水）", "water_fg": "#c4b5fd",
+                "surface_line": "保留原生海岸礁石",
+                "diff_line": "🚫 红框禁放：礁岸保护区" if cursor_kind == "red" else "",
+                "bg": "#c4b5fd", "fg": "#2e1065",
+            }
         if in_plaza:
             plaza_tip = "路面网格贴齐广场石沿外框(0.0)" if sub_grid == "road" else "地形网格切过广场石沿正中(+0.5)"
-            return {"valid": True, "coord_line": coord_line, "elev_line": "🌟 2F 露卡树中心广场（原生锁死基准）", "surface_line": f"不可铲改地标 · {plaza_tip}", "diff_line": "🚫 红框原因：中心广场锁死不可改地形或叠放大型物" if cursor_kind == "red" else "", "bg": "#14b8a6", "fg": "#042f2e"}
+            return {
+                "valid": True, "coord_line": coord_line,
+                "elev_line": "🏔️ 地层高度: 🌟 2F 露卡树中心广场（原生锁死基准）",
+                "water_line": "💧 水源情况: 🏛️ 广场石砖底座（无水源）", "water_fg": "#5eead4",
+                "surface_line": f"不可铲改地标 · {plaza_tip}",
+                "diff_line": "🚫 红框原因：中心广场锁死不可改地形或叠放大型物" if cursor_kind == "red" else "",
+                "bg": "#14b8a6", "fg": "#042f2e",
+            }
 
         rel_lv = "2F (与广场齐平)" if lv == 2 else ("1F (下沉/海滨层)" if lv == 1 else f"{lv}F (高广场+{lv - 2}层)")
-        elev_line = f"🏔️ 应建层高: {rel_lv}"
+        elev_line = f"🏔️ 地层高度: {rel_lv}"
+
+        if wt == 3:
+            water_line = f"💧 水源情况: 🐟 挖 {lv}F 刷鱼深水湖 (宽≥3格可刷鱼)"
+            water_fg = "#38bdf8"
+        elif wt == 2:
+            water_line = f"💧 水源情况: 🌊 挖 {lv}F 叠瀑出水口 ▼ (悬崖落水格)"
+            water_fg = "#22d3ee"
+        elif wt == 1:
+            water_line = f"💧 水源情况: 🪞 挖 {lv}F 景观浅水渠 ~ (宽≤2格不刷杂鱼)"
+            water_fg = "#60a5fa"
+        else:
+            water_line = f"💧 水源情况: 🌿 {lv}F 陆地留岸（此处不挖水）"
+            water_fg = "#86efac"
 
         parts: List[str] = []
         swatch_bg = LAYER_COLORS[max(0, min(9, lv - 1))]
         swatch_fg = "#ffffff" if lv >= 6 else "#0f172a"
 
         if wt == 3:
-            parts.append(f"🐟 挖{lv}F刷鱼深水")
+            parts.append(f"🐟 {lv}F刷鱼水")
             swatch_bg, swatch_fg = "#0284c7", "#ffffff"
         elif wt == 2:
-            parts.append(f"💧 挖{lv}F叠瀑落差口▼")
+            parts.append(f"🌊 {lv}F叠瀑口▼")
             swatch_bg, swatch_fg = "#06b6d4", "#ffffff"
         elif wt == 1:
-            parts.append(f"🪞 挖{lv}F景观水渠~")
+            parts.append(f"🪞 {lv}F景观水渠~")
             swatch_bg, swatch_fg = "#3b82f6", "#ffffff"
 
         if rd > 0:
@@ -987,6 +1075,7 @@ class BlueprintModel:
 
         return {
             "valid": True, "coord_line": coord_line, "elev_line": elev_line,
+            "water_line": water_line, "water_fg": water_fg,
             "surface_line": " · ".join(parts), "diff_line": " | ".join(notes),
             "bg": swatch_bg, "fg": swatch_fg,
         }
@@ -1107,7 +1196,7 @@ class BlueprintModel:
 class Win32ScreenGrabber:
     """
     64-bit 安全的纯标准库 Win32 gdi32.BitBlt 局部屏幕抓取器（零 pip 依赖，单次局部抓取 < 3ms）。
-    配合 WDA_EXCLUDEFROMCAPTURE，自动透视忽略我们自己的悬浮窗，只抓取纯净游戏画面！
+    配合窗口坐标掩码 (ignore_boxes) 与防撞色色盘 (_vision_safe_color)，无需截屏亲和度标志即可零黑框抓取游戏画面！
     """
 
     def __init__(self) -> None:
@@ -1205,25 +1294,31 @@ def enable_high_dpi_awareness() -> None:
 
 
 def get_toplevel_hwnd(tk_widget: Any) -> int:
+    """
+    获取 Tkinter Tk / Toplevel 的真实顶层 Win32 包装句柄 (TkTopLevel)：
+    必须使用 GetAncestor(hwnd, GA_ROOT=2)，严禁使用 GetParent（GetParent 会顺着 Toplevel 的 Owner 爬到主窗口 root！）。
+    """
     if not IS_WINDOWS:
         return 0
-    user32 = ctypes.windll.user32
-    hwnd = tk_widget.winfo_id()
-    while user32.GetParent(hwnd):
-        hwnd = user32.GetParent(hwnd)
-    return int(hwnd)
-
-
-def exclude_window_from_screen_capture(tk_widget: Any) -> None:
-    """在 Win10 2004+ / Win11 上将悬浮窗标记为对 BitBlt 截屏隐身，避免悬浮文字干扰绿框与镜头平移识别。"""
-    if not IS_WINDOWS:
-        return
     try:
-        hwnd = get_toplevel_hwnd(tk_widget)
-        WDA_EXCLUDEFROMCAPTURE = 0x00000011
-        ctypes.windll.user32.SetWindowDisplayAffinity(ctypes.c_void_p(hwnd), WDA_EXCLUDEFROMCAPTURE)
+        tk_widget.update_idletasks()
     except Exception:
         pass
+    user32 = ctypes.windll.user32
+    user32.GetAncestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    user32.GetAncestor.restype = ctypes.c_void_p
+    GA_ROOT = 2
+    child_id = int(tk_widget.winfo_id())
+    root_hwnd = user32.GetAncestor(ctypes.c_void_p(child_id), GA_ROOT)
+    if root_hwnd:
+        return int(root_hwnd)
+    try:
+        frm = tk_widget.wm_frame()
+        if frm and frm != "0x0":
+            return int(frm, 16)
+    except Exception:
+        pass
+    return child_id
 
 
 def get_system_cursor_pos(fallback_root: Any = None) -> Tuple[int, int]:
@@ -1238,25 +1333,81 @@ def get_system_cursor_pos(fallback_root: Any = None) -> Tuple[int, int]:
     return (0, 0)
 
 
-def set_win32_click_through(tk_widget: Any, enable: bool, tool_window: bool = False) -> None:
+def set_win32_click_through(
+    tk_widget: Any,
+    enable: bool,
+    tool_window: bool = False,
+    colorkey: Optional[str] = None,
+    alpha: Optional[float] = None,
+) -> None:
+    """
+    64-bit 安全的窗口鼠标穿透设置：
+    - 绝不在窗口 withdrawn (隐藏未映射) 时修改扩展样式；
+    - 绝不调用 SetWindowDisplayAffinity（该 API 与 SetLayeredWindowAttributes 组合在 Win10/11 下会触发 DWM 全黑框 Bug！）；
+    - 修改 GWL_EXSTYLE 后显式提交 SetLayeredWindowAttributes (LWA_COLORKEY / LWA_ALPHA)，彻底杜绝未初始化黑块。
+    """
     if not IS_WINDOWS:
         return
-    user32 = ctypes.windll.user32
+    try:
+        if str(tk_widget.state()) == "withdrawn":
+            return
+        if colorkey:
+            tk_widget.wm_attributes("-transparentcolor", colorkey)
+        elif alpha is not None:
+            tk_widget.attributes("-alpha", alpha)
+        tk_widget.update_idletasks()
+    except Exception:
+        pass
+
     hwnd = get_toplevel_hwnd(tk_widget)
+    if not hwnd:
+        return
+
+    user32 = ctypes.windll.user32
+    is_64 = ctypes.sizeof(ctypes.c_void_p) == 8
+    get_wl = getattr(user32, "GetWindowLongPtrW", user32.GetWindowLongW) if is_64 else user32.GetWindowLongW
+    set_wl = getattr(user32, "SetWindowLongPtrW", user32.SetWindowLongW) if is_64 else user32.SetWindowLongW
+    ptr_int = ctypes.c_ssize_t if is_64 else ctypes.c_long
+
+    get_wl.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    get_wl.restype = ptr_int
+    set_wl.argtypes = [ctypes.c_void_p, ctypes.c_int, ptr_int]
+    set_wl.restype = ptr_int
+    user32.SetLayeredWindowAttributes.argtypes = [
+        ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint8, ctypes.c_uint32
+    ]
+    user32.SetLayeredWindowAttributes.restype = ctypes.c_int
+    user32.SetWindowPos.argtypes = [
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint
+    ]
+    user32.SetWindowPos.restype = ctypes.c_int
+
     GWL_EXSTYLE = -20
     WS_EX_LAYERED = 0x00080000
     WS_EX_TRANSPARENT = 0x00000020
     WS_EX_TOPMOST = 0x00000008
     WS_EX_TOOLWINDOW = 0x00000080
     WS_EX_NOACTIVATE = 0x08000000
-    cur = user32.GetWindowLongW(ctypes.c_void_p(hwnd), GWL_EXSTYLE)
+
+    cur = int(get_wl(ctypes.c_void_p(hwnd), GWL_EXSTYLE))
     base_flags = WS_EX_LAYERED | WS_EX_TOPMOST | (WS_EX_TOOLWINDOW if tool_window else 0)
     if enable:
         new_style = cur | base_flags | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE
     else:
         new_style = (cur | base_flags) & ~WS_EX_TRANSPARENT
-    user32.SetWindowLongW(ctypes.c_void_p(hwnd), GWL_EXSTYLE, new_style)
-    user32.SetWindowPos(ctypes.c_void_p(hwnd), ctypes.c_void_p(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0020)
+    set_wl(ctypes.c_void_p(hwnd), GWL_EXSTYLE, new_style)
+
+    if colorkey:
+        ck = colorkey.lstrip("#")
+        r, g, b = int(ck[0:2], 16), int(ck[2:4], 16), int(ck[4:6], 16)
+        colorref = (b << 16) | (g << 8) | r
+        user32.SetLayeredWindowAttributes(ctypes.c_void_p(hwnd), colorref, 255, 0x00000001)  # LWA_COLORKEY
+    elif alpha is not None:
+        a_byte = max(40, min(255, round(float(alpha) * 255)))
+        user32.SetLayeredWindowAttributes(ctypes.c_void_p(hwnd), 0, a_byte, 0x00000002)      # LWA_ALPHA
+
+    # SWP_NOSIZE(1) | SWP_NOMOVE(2) | SWP_NOACTIVATE(0x10) | SWP_FRAMECHANGED(0x20)
+    user32.SetWindowPos(ctypes.c_void_p(hwnd), ctypes.c_void_p(-1), 0, 0, 0, 0, 0x0033)
 
 
 class WindowsSpeechWorker:
@@ -1340,8 +1491,8 @@ def start_overlay_app(model: BlueprintModel) -> None:
 
     scr_w = root.winfo_screenwidth()
     scr_h = root.winfo_screenheight()
-    win_w, win_h = 528, 555
-    root.geometry(f"{win_w}x{win_h}+{max(20, scr_w - win_w - 22)}+24")
+    win_w, win_h = 540, 682
+    root.geometry(f"{win_w}x{win_h}+{max(20, scr_w - win_w - 22)}+20")
     root.overrideredirect(True)
 
     tts = WindowsSpeechWorker()
@@ -1380,27 +1531,29 @@ def start_overlay_app(model: BlueprintModel) -> None:
         "walk_mode": "snake",
         "step_idx": 0,
         "click_through": False,
-        "opacities": [0.92, 0.72, 0.46],
+        "opacities": [0.94, 0.76, 0.50],
         "opacity_idx": 0,
         "auto_tts": True,
         "hidden": False,
         # --- Visual Auto-Grid & Probe State ---
         "coord_mode": "visual",       # 'visual' (Alt+B 正交绿框自动跟踪) | 'homography' (Alt+C 斜视角4点)
-        "anchor_tile": (79, 90),      # Default: 露卡树2F广场西南角 (79, 90)!
+        "anchor_tile": (79, 91),      # Default: 露卡树2F广场西南沿正南第1格草地 (79, 91)，无广场锁死，必出荧光绿框！
         "auto_pan_track": True,       # WASD 镜头平移视觉自动跟随
+        "gps_follow_cursor": True,    # 定标后底部彩色地图自动像 GPS 一样跟随游戏光标显示周围地形与水源
         "probe_enabled": any_calibrated(),
-        "ar_mesh_enabled": any_calibrated(),
-        "ar_mesh_radius": 4,          # 9x9 paint-by-numbers grid around active cursor
+        "ar_mesh_enabled": False,     # 按 Alt+B 定标或 Alt+G 时开启局部透明贴地印字（避免冷启动旧坐标遮挡）
+        "ar_mesh_radius": 3,          # 7x7 局部贴地印字窗口（轻量小尺寸，绝不全屏覆盖）
         "calib_screen_pts": [],
         "calib_status_msg": (
-            "⚡ 操作：点选锚格 ➔ 游戏绿框移到该格按 1 下 Alt+B 锁定（路面0.0 / 地形水域+0.5 双网格全自动切换！）"
+            "⚡ 第一步：游戏按[K]俯视建设 ➔ 荧光绿框移到【广场西南沿正南第1格草地(79,91)】➔ 按 1 下 Alt+B！"
             if not vis_tracker.active
             else (
-                f"✅ 已恢复双网格视觉 (单格≈{vis_tracker.pitch:.0f}px · "
-                f"{'⛰️地形半格+0.5' if vis_tracker.current_sub_grid == 'terrain' else '🛣️路面整格0.0'})"
+                f"✅ 已恢复双网格定位 (单格≈{vis_tracker.pitch:.0f}px · "
+                f"{'⛰️地形半格+0.5' if vis_tracker.current_sub_grid == 'terrain' else '🛣️路面整格0.0'}) · 若挪过镜头请按 Alt+B 重锁"
             )
         ),
-        "hover_tile": None,
+        "hover_tile": (79, 91) if vis_tracker.active else None,
+        "preview_tile": (79, 91),     # 未定标时在 HUD 彩色网格上悬停/点选预览的格子
         "cursor_box_kind": "none",    # 'green' | 'red' | 'none'
         "last_probe_sig": None,
     }
@@ -1424,6 +1577,8 @@ def start_overlay_app(model: BlueprintModel) -> None:
     p_lbl_coord.pack(fill="x")
     p_lbl_elev = tk.Label(probe_left, text="", bg="#090e1a", fg="#2dd4bf", anchor="w", font=("Microsoft YaHei UI", 9, "bold"))
     p_lbl_elev.pack(fill="x")
+    p_lbl_water = tk.Label(probe_left, text="", bg="#090e1a", fg="#38bdf8", anchor="w", font=("Microsoft YaHei UI", 9, "bold"))
+    p_lbl_water.pack(fill="x")
     p_lbl_surf = tk.Label(probe_left, text="", bg="#172033", fg="#ffffff", anchor="w", padx=5, pady=2, font=("Microsoft YaHei UI", 9, "bold"))
     p_lbl_surf.pack(fill="x", pady=(2, 0))
     p_lbl_diff = tk.Label(
@@ -1435,30 +1590,31 @@ def start_overlay_app(model: BlueprintModel) -> None:
     p_radar = tk.Canvas(probe_inner, width=54, height=54, bg="#060a12", highlightthickness=1, highlightbackground="#334155")
     p_radar.pack(side="right", padx=(8, 0))
 
-    # ---------- Window 3: Full-Screen Paint-by-Numbers AR Grid Overlay ----------
+    # ---------- Window 3: Bounded Local Paint-by-Numbers AR Grid Overlay ----------
     mesh_win = tk.Toplevel(root)
     mesh_win.overrideredirect(True)
     mesh_win.attributes("-topmost", True)
-    mesh_win.geometry(f"{scr_w}x{scr_h}+0+0")
+    mesh_win.geometry("600x600+100+100")
     mesh_win.configure(bg=TRANSPARENT_KEY)
-    if IS_WINDOWS:
-        try:
-            mesh_win.wm_attributes("-transparentcolor", TRANSPARENT_KEY)
-        except Exception:
-            pass
     mesh_canvas = tk.Canvas(mesh_win, bg=TRANSPARENT_KEY, highlightthickness=0)
     mesh_canvas.pack(fill="both", expand=True)
     mesh_win.withdraw()
 
-    def init_window_affinities() -> None:
-        set_win32_click_through(probe_win, True, tool_window=True)
-        set_win32_click_through(mesh_win, True, tool_window=True)
-        # Hide our own overlay windows from BitBlt so visual green-box & pan tracking see pure game pixels!
-        exclude_window_from_screen_capture(root)
-        exclude_window_from_screen_capture(probe_win)
-        exclude_window_from_screen_capture(mesh_win)
-
-    root.after(120, init_window_affinities)
+    def get_overlay_ignore_boxes(offset_x: int, offset_y: int) -> List[Tuple[int, int, int, int]]:
+        """返回本程序自身 HUD 与探针窗口在局部截图坐标系中的矩形，免除 SetWindowDisplayAffinity 即可排除自身像素！"""
+        boxes: List[Tuple[int, int, int, int]] = []
+        try:
+            if not app_state["hidden"] and str(root.state()) != "withdrawn":
+                rx, ry = int(root.winfo_x()), int(root.winfo_y())
+                rw, rh = int(root.winfo_width() or win_w), int(root.winfo_height() or win_h)
+                boxes.append((rx - offset_x, ry - offset_y, rx + rw - offset_x, ry + rh - offset_y))
+            if str(probe_win.state()) != "withdrawn":
+                px, py = int(probe_win.winfo_x()), int(probe_win.winfo_y())
+                pw, ph = int(probe_win.winfo_width() or 385), int(probe_win.winfo_height() or 128)
+                boxes.append((px - offset_x, py - offset_y, px + pw - offset_x, py + ph - offset_y))
+        except Exception:
+            pass
+        return boxes
 
     # ---------- Background Win32 Global Hotkeys ----------
     if IS_WINDOWS:
@@ -1549,25 +1705,27 @@ def start_overlay_app(model: BlueprintModel) -> None:
         tk.Label(uac_bar, text="⚠️ 游戏以管理员运行时可能拦截热键：", bg="#431407", fg="#fed7aa", font=("Microsoft YaHei UI", 8)).pack(side="left")
         tk.Button(uac_bar, text="一键管理员重启", bg="#ea580c", fg="#ffffff", bd=0, padx=6, font=("Microsoft YaHei UI", 8, "bold"), command=relaunch_as_admin).pack(side="right")
 
-    # --- 1-Key Green-Cursor Visual Lock Card ---
-    vis_card = tk.Frame(root, bg="#131c2e", padx=8, pady=6, highlightbackground="#1e293b", highlightthickness=1)
+    # --- Card 1: 1-Key Green-Cursor Visual Lock ---
+    vis_card = tk.Frame(root, bg="#131c2e", padx=8, pady=5, highlightbackground="#1e293b", highlightthickness=1)
     vis_card.pack(fill="x", padx=8, pady=(4, 2))
 
     v_row1 = tk.Frame(vis_card, bg="#131c2e")
     v_row1.pack(fill="x")
     tk.Label(
-        v_row1, text="⚡ 1秒定标锚格:", bg="#131c2e", fg="#99f6e4",
+        v_row1, text="⚡ 定标锚格:", bg="#131c2e", fg="#99f6e4",
         font=("Microsoft YaHei UI", 8, "bold")
     ).pack(side="left")
 
     def set_quick_anchor(gx: int, gy: int, desc: str) -> None:
         app_state["anchor_tile"] = (gx, gy)
+        app_state["preview_tile"] = (gx, gy)
         app_state["calib_status_msg"] = f"已选【{desc}({gx},{gy})】➔ 游戏绿框停在该格按 1 下 Alt+B 即锁死双网格！"
+        app_state["last_probe_sig"] = None
         refresh_ui()
 
     for txt, ax, ay, desc in [
-        ("↙广场西南(79,90)", 79, 90, "广场西南内角"),
         ("↙南侧首格(79,91)", 79, 91, "广场西南沿正南第1格草地"),
+        ("↙广场西南(79,90)", 79, 90, "广场西南内角"),
         ("↖西北(79,64)", 79, 64, "广场西北内角"),
         ("↘东南(98,90)", 98, 90, "广场东南内角"),
     ]:
@@ -1578,8 +1736,8 @@ def start_overlay_app(model: BlueprintModel) -> None:
         ).pack(side="left", padx=2)
 
     lbl_calib_status = tk.Label(
-        vis_card, text="", bg="#131c2e", fg="#fde047", anchor="w",
-        font=("Microsoft YaHei UI", 8, "bold"), pady=3
+        vis_card, text="", bg="#131c2e", fg="#fde047", anchor="w", justify="left",
+        wraplength=508, font=("Microsoft YaHei UI", 8, "bold"), pady=2
     )
     lbl_calib_status.pack(fill="x")
 
@@ -1587,19 +1745,19 @@ def start_overlay_app(model: BlueprintModel) -> None:
     v_row3.pack(fill="x")
 
     btn_probe_sw = tk.Button(
-        v_row3, text="💬探针(Alt+P)", bg="#0d9488", fg="#ffffff", bd=0, padx=5, pady=2,
+        v_row3, text="💬跟随气泡(Alt+P)", bg="#0d9488", fg="#ffffff", bd=0, padx=5, pady=2,
         font=("Microsoft YaHei UI", 8, "bold"), command=lambda: trigger_action("toggle_probe")
     )
     btn_probe_sw.pack(side="left")
 
     btn_mesh_sw = tk.Button(
-        v_row3, text="🎨印字(Alt+G)", bg="#0d9488", fg="#ffffff", bd=0, padx=5, pady=2,
+        v_row3, text="🎨贴地印字(Alt+G)", bg="#1e293b", fg="#94a3b8", bd=0, padx=5, pady=2,
         font=("Microsoft YaHei UI", 8, "bold"), command=lambda: trigger_action("toggle_ar_mesh")
     )
     btn_mesh_sw.pack(side="left", padx=3)
 
     btn_subgrid_sw = tk.Button(
-        v_row3, text="🔀路面0.0(Alt+T)", bg="#1d4ed8", fg="#ffffff", bd=0, padx=5, pady=2,
+        v_row3, text="🛣️路面0.0(Alt+T)", bg="#1d4ed8", fg="#ffffff", bd=0, padx=5, pady=2,
         font=("Microsoft YaHei UI", 8, "bold"), command=lambda: trigger_action("toggle_subgrid")
     )
     btn_subgrid_sw.pack(side="left", padx=(0, 3))
@@ -1612,19 +1770,96 @@ def start_overlay_app(model: BlueprintModel) -> None:
     btn_autopan_sw.pack(side="left")
 
     lbl_anchor_tag = tk.Label(
-        v_row3, text="⊕锚:(79,90)", bg="#131c2e", fg="#38bdf8",
+        v_row3, text="⊕锚:(79,91)", bg="#131c2e", fg="#38bdf8",
         font=("Consolas", 8, "bold")
     )
     lbl_anchor_tag.pack(side="right")
 
+    # --- Card 2: ALWAYS-VISIBLE Built-In Live Terrain / Water / Road Inspector Card ---
+    inspect_card = tk.Frame(root, bg="#0f172a", padx=8, pady=6, highlightbackground="#14b8a6", highlightthickness=2)
+    inspect_card.pack(fill="x", padx=8, pady=3)
+
+    ins_top = tk.Frame(inspect_card, bg="#0f172a")
+    ins_top.pack(fill="x")
+    tk.Label(
+        ins_top, text="🎯 当前指向格 · 地层高度 / 水源 / 路面实时显示",
+        bg="#0f172a", fg="#5eead4", font=("Microsoft YaHei UI", 8, "bold")
+    ).pack(side="left")
+    h_lbl_live_badge = tk.Label(
+        ins_top, text="🖱️ 网格预览中(按Alt+B锁游戏光标)", bg="#1e293b", fg="#fde047",
+        padx=5, pady=0, font=("Microsoft YaHei UI", 8, "bold")
+    )
+    h_lbl_live_badge.pack(side="right")
+
+    ins_body = tk.Frame(inspect_card, bg="#0f172a")
+    ins_body.pack(fill="x", pady=(3, 0))
+
+    ins_left = tk.Frame(ins_body, bg="#0f172a")
+    ins_left.pack(side="left", fill="both", expand=True)
+
+    h_lbl_coord = tk.Label(ins_left, text="", bg="#0f172a", fg="#cbd5e1", anchor="w", font=("Consolas", 8, "bold"))
+    h_lbl_coord.pack(fill="x")
+    h_lbl_elev = tk.Label(ins_left, text="", bg="#0f172a", fg="#2dd4bf", anchor="w", font=("Microsoft YaHei UI", 9, "bold"))
+    h_lbl_elev.pack(fill="x")
+    h_lbl_water = tk.Label(ins_left, text="", bg="#0f172a", fg="#38bdf8", anchor="w", font=("Microsoft YaHei UI", 9, "bold"))
+    h_lbl_water.pack(fill="x")
+    h_lbl_surf = tk.Label(ins_left, text="", bg="#172033", fg="#ffffff", anchor="w", padx=6, pady=2, font=("Microsoft YaHei UI", 9, "bold"))
+    h_lbl_surf.pack(fill="x", pady=(2, 0))
+    h_lbl_diff = tk.Label(
+        ins_left, text="", bg="#0f172a", fg="#fbbf24", anchor="w", justify="left",
+        wraplength=435, font=("Microsoft YaHei UI", 8)
+    )
+    h_lbl_diff.pack(fill="x")
+
+    h_radar = tk.Canvas(ins_body, width=60, height=60, bg="#060a12", highlightthickness=1, highlightbackground="#334155")
+    h_radar.pack(side="right", padx=(8, 0))
+
+    def render_tile_into_inspector(gx: int, gy: int, cur_sub: str, ckind: str, is_live_game: bool) -> Dict[str, Any]:
+        eff_kind = "red" if ckind == "red" else "green"
+        info = model.inspect_tile_detail(gx, gy, edition=app_state["edition"], sub_grid=cur_sub, cursor_kind=eff_kind)
+
+        if is_live_game:
+            if ckind == "red":
+                badge_txt, badge_bg, badge_fg, border_c = "🔴 游戏红框禁放定位", "#be123c", "#ffffff", "#f43f5e"
+            elif ckind == "green":
+                badge_txt, badge_bg, badge_fg, border_c = "🟢 游戏绿框实时吸附", "#0d9488", "#ffffff", "#14b8a6"
+            else:
+                badge_txt, badge_bg, badge_fg, border_c = "🎯 游戏鼠标实时追踪", "#1d4ed8", "#ffffff", "#38bdf8"
+        else:
+            badge_txt, badge_bg, badge_fg, border_c = "🖱️ 预览模式 (游戏内按Alt+B锁实时光标)", "#1e293b", "#fde047", "#334155"
+
+        inspect_card.configure(highlightbackground=border_c)
+        h_lbl_live_badge.configure(text=badge_txt, bg=badge_bg, fg=badge_fg)
+        h_lbl_coord.configure(text="📍 " + info["coord_line"])
+        h_lbl_elev.configure(text=info["elev_line"])
+        h_lbl_water.configure(text=info["water_line"], fg=info["water_fg"])
+        h_lbl_surf.configure(text="🛠️ 综合施工: " + info["surface_line"], bg=info["bg"], fg=info["fg"])
+        h_lbl_diff.configure(text=info["diff_line"], fg="#fda4af" if ckind == "red" else "#fbbf24")
+
+        h_radar.delete("all")
+        rc = 20
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                nx, ny = gx + dc, gy + dr
+                px, py = (dc + 1) * rc, (dr + 1) * rc
+                if 0 <= nx < model.map_w and 0 <= ny < model.map_h:
+                    ntok = model.classify_cell(nx, ny, edition=app_state["edition"], phase=app_state["phase"])
+                    h_radar.create_rectangle(
+                        px, py, px + rc, py + rc, fill=ntok["bg"],
+                        outline=("#f43f5e" if ckind == "red" else "#fde047") if (dc == 0 and dr == 0) else "#0f172a",
+                        width=2 if (dc == 0 and dr == 0) else 1,
+                    )
+                    h_radar.create_text(px + 10, py + 10, text=ntok["sym"], fill=ntok["fg"], font=("Microsoft YaHei UI", 8, "bold"))
+        return info
+
     # --- Zone & Phase Row ---
-    ctrl_frame = tk.Frame(root, bg="#090e1a", padx=8, pady=3)
+    ctrl_frame = tk.Frame(root, bg="#090e1a", padx=8, pady=2)
     ctrl_frame.pack(fill="x")
 
     zone_var = tk.StringVar(value=model.zones[app_state["zone_idx"]]["name"])
     zone_combo = ttk.Combobox(
-        ctrl_frame, textvariable=zone_var, state="readonly", width=23,
-        values=[z["name"] for z in model.zones], font=("Microsoft YaHei UI", 9)
+        ctrl_frame, textvariable=zone_var, state="readonly", width=21,
+        values=[z["name"] for z in model.zones], font=("Microsoft YaHei UI", 8)
     )
     zone_combo.pack(side="left")
 
@@ -1642,39 +1877,49 @@ def start_overlay_app(model: BlueprintModel) -> None:
                     break
             app_state["step_idx"] = first_open
             app_state["anchor_tile"] = (z["x0"], z["y0"])
+            app_state["preview_tile"] = (z["x0"], z["y0"] + first_open)
+            app_state["gps_follow_cursor"] = False
             refresh_ui()
             redraw_ar_mesh(force=True)
 
     zone_combo.bind("<<ComboboxSelected>>", on_zone_select)
 
     btn_ed = tk.Button(
-        ctrl_frame, text="v6山水", bg="#134e4a", fg="#99f6e4", bd=0, padx=6, pady=2,
+        ctrl_frame, text="v6山水", bg="#134e4a", fg="#99f6e4", bd=0, padx=5, pady=2,
         font=("Microsoft YaHei UI", 8, "bold"),
-        command=lambda: (app_state.update(edition="v5" if app_state["edition"] == "v6" else "v6"), refresh_ui(), redraw_ar_mesh(force=True)),
+        command=lambda: (app_state.update(edition="v5" if app_state["edition"] == "v6" else "v6", last_probe_sig=None), refresh_ui(), redraw_ar_mesh(force=True)),
     )
-    btn_ed.pack(side="left", padx=4)
+    btn_ed.pack(side="left", padx=3)
 
     def cycle_phase() -> None:
         order = ["all", "elev", "water", "road", "diff"]
         app_state["phase"] = order[(order.index(app_state["phase"]) + 1) % len(order)]
+        app_state["last_probe_sig"] = None
         refresh_ui()
         redraw_ar_mesh(force=True)
 
     btn_phase = tk.Button(
-        ctrl_frame, text="阶段:全要素", bg="#1e293b", fg="#e2e8f0", bd=0, padx=6, pady=2,
+        ctrl_frame, text="阶段:全要素", bg="#1e293b", fg="#e2e8f0", bd=0, padx=5, pady=2,
         font=("Microsoft YaHei UI", 8, "bold"), command=cycle_phase
     )
     btn_phase.pack(side="left")
 
+    btn_gps_follow = tk.Button(
+        ctrl_frame, text="🎯雷达随光标:开", bg="#0d9488", fg="#ffffff", bd=0, padx=5, pady=2,
+        font=("Microsoft YaHei UI", 8, "bold"),
+        command=lambda: (app_state.update(gps_follow_cursor=not app_state["gps_follow_cursor"]), refresh_ui()),
+    )
+    btn_gps_follow.pack(side="left", padx=3)
+
     btn_tts_toggle = tk.Button(
-        ctrl_frame, text="🔊语音:开", bg="#1e293b", fg="#fde047", bd=0, padx=6, pady=2,
+        ctrl_frame, text="🔊语音", bg="#1e293b", fg="#fde047", bd=0, padx=5, pady=2,
         font=("Microsoft YaHei UI", 8),
         command=lambda: (app_state.update(auto_tts=not app_state["auto_tts"]), refresh_ui()),
     )
     btn_tts_toggle.pack(side="right")
 
     # --- Row Chant Box ---
-    chant_box = tk.Frame(root, bg="#111827", padx=8, pady=5)
+    chant_box = tk.Frame(root, bg="#111827", padx=8, pady=4)
     chant_box.pack(fill="x", padx=8, pady=2)
 
     lbl_row_header = tk.Label(chant_box, text="", bg="#111827", fg="#2dd4bf", anchor="w", font=("Consolas", 9, "bold"))
@@ -1683,13 +1928,13 @@ def start_overlay_app(model: BlueprintModel) -> None:
     lbl_anchor.pack(fill="x")
     lbl_pills = tk.Label(
         chant_box, text="", bg="#172033", fg="#ffffff", anchor="w", justify="left",
-        wraplength=490, padx=6, pady=4, font=("Microsoft YaHei UI", 9, "bold")
+        wraplength=505, padx=6, pady=3, font=("Microsoft YaHei UI", 9, "bold")
     )
-    lbl_pills.pack(fill="x", pady=(3, 0))
+    lbl_pills.pack(fill="x", pady=(2, 0))
 
-    # --- Mini Spotlight Grid (Click any cell to pick Alt+B anchor!) ---
-    canvas = tk.Canvas(root, bg="#060a12", highlightthickness=0, height=185, cursor="hand2")
-    canvas.pack(fill="both", expand=True, padx=8, pady=3)
+    # --- Full-Color Terrain + Water + Road Radar Grid (Zero stipple, hover to preview, click to set anchor!) ---
+    canvas = tk.Canvas(root, bg="#0b1324", highlightthickness=1, highlightbackground="#1e293b", height=176, cursor="hand2")
+    canvas.pack(fill="both", expand=True, padx=8, pady=2)
     grid_geom: Dict[str, int] = {"pad_l": 28, "pad_t": 16, "cell": 16, "x0": 0, "vy0": 0, "cols": 1, "rows": 1}
 
     def on_mini_grid_click(e: Any) -> None:
@@ -1699,13 +1944,28 @@ def start_overlay_app(model: BlueprintModel) -> None:
             gx = grid_geom["x0"] + c
             gy = grid_geom["vy0"] + r
             app_state["anchor_tile"] = (gx, gy)
+            app_state["preview_tile"] = (gx, gy)
+            app_state["last_probe_sig"] = None
             zone = model.zones[app_state["zone_idx"]]
             if zone["y0"] <= gy <= zone["y1"]:
                 app_state["step_idx"] = gy - zone["y0"]
-            app_state["calib_status_msg"] = f"⊕ 已选锚格 ({gx},{gy}) ➔ 游戏绿框停在该格按 1 下 Alt+B 即完成视觉锁定！"
+            app_state["calib_status_msg"] = f"⊕ 已选锚格 ({gx},{gy}) ➔ 游戏荧光绿框停在该格按 1 下 Alt+B 即完成视觉锁定！"
             refresh_ui()
 
+    def on_mini_grid_motion(e: Any) -> None:
+        c = (e.x - grid_geom["pad_l"]) // max(1, grid_geom["cell"])
+        r = (e.y - grid_geom["pad_t"]) // max(1, grid_geom["cell"])
+        if 0 <= c < grid_geom["cols"] and 0 <= r < grid_geom["rows"]:
+            gx = grid_geom["x0"] + c
+            gy = grid_geom["vy0"] + r
+            if app_state["preview_tile"] != (gx, gy):
+                app_state["preview_tile"] = (gx, gy)
+                if not any_calibrated():
+                    cur_sub = vis_tracker.current_sub_grid
+                    render_tile_into_inspector(gx, gy, cur_sub, "none", is_live_game=False)
+
     canvas.bind("<Button-1>", on_mini_grid_click)
+    canvas.bind("<Motion>", on_mini_grid_motion)
 
     # --- Bottom Buttons ---
     bot_bar = tk.Frame(root, bg="#090e1a", padx=8, pady=4)
@@ -1747,17 +2007,16 @@ def start_overlay_app(model: BlueprintModel) -> None:
             return homography.screen_to_world(u, v)
         return None
 
-    # ---------- Paint-by-Numbers In-Grid AR Overlay Renderer ----------
+    # ---------- Bounded Local Paint-by-Numbers In-Grid AR Overlay Renderer ----------
     def redraw_ar_mesh(force: bool = False) -> None:
         if not (any_calibrated() and app_state["ar_mesh_enabled"] and not app_state["hidden"]):
-            if mesh_win.state() != "withdrawn":
+            if str(mesh_win.state()) != "withdrawn":
                 mesh_win.withdraw()
             return
 
         ht = app_state["hover_tile"]
         if ht is None:
-            zone = model.zones[app_state["zone_idx"]]
-            cx, cy = (zone["x0"] + zone["x1"]) // 2, (zone["y0"] + zone["y1"]) // 2
+            cx, cy = app_state["anchor_tile"]
         else:
             cx, cy = ht
 
@@ -1765,11 +2024,28 @@ def start_overlay_app(model: BlueprintModel) -> None:
         x0, x1 = max(0, cx - rad), min(model.map_w - 1, cx + rad)
         y0, y1 = max(0, cy - rad), min(model.map_h - 1, cy + rad)
 
-        if mesh_win.state() == "withdrawn":
+        # Compute tight screen bounding box around visible cells (never cover the whole screen!)
+        pts_all: List[Point2D] = []
+        for gy in (y0, y1 + 1):
+            for gx in (x0, x1 + 1):
+                pt = active_world_to_screen(gx, gy)
+                if pt:
+                    pts_all.append(pt)
+        if not pts_all:
+            return
+
+        pad_px = 36
+        mx0 = max(0, int(min(p[0] for p in pts_all)) - pad_px)
+        my0 = max(0, int(min(p[1] for p in pts_all)) - pad_px)
+        mx1 = min(scr_w, int(max(p[0] for p in pts_all)) + pad_px)
+        my1 = min(scr_h, int(max(p[1] for p in pts_all)) + pad_px)
+        mw, mh = max(80, mx1 - mx0), max(80, my1 - my0)
+
+        mesh_win.geometry(f"{mw}x{mh}+{mx0}+{my0}")
+        if str(mesh_win.state()) == "withdrawn":
             mesh_win.deiconify()
             mesh_win.attributes("-topmost", True)
-            set_win32_click_through(mesh_win, True, tool_window=True)
-            exclude_window_from_screen_capture(mesh_win)
+            set_win32_click_through(mesh_win, True, tool_window=True, colorkey=TRANSPARENT_KEY)
 
         mesh_canvas.delete("all")
         ed = model.editions[app_state["edition"]]
@@ -1784,57 +2060,55 @@ def start_overlay_app(model: BlueprintModel) -> None:
                 p3 = active_world_to_screen(gx, gy + 1)
                 if not (p0 and p1 and p2 and p3):
                     continue
-                us = (p0[0], p1[0], p2[0], p3[0])
-                vs = (p0[1], p1[1], p2[1], p3[1])
-                if max(us) < -10 or min(us) > scr_w + 10 or max(vs) < -10 or min(vs) > scr_h + 10:
-                    continue
+                q0, q1 = (p0[0] - mx0, p0[1] - my0), (p1[0] - mx0, p1[1] - my0)
+                q2, q3 = (p2[0] - mx0, p2[1] - my0), (p3[0] - mx0, p3[1] - my0)
 
                 idx = gy * model.map_w + gx
                 wt, rd = ed["water"][idx], ed["road"][idx]
                 obj = model.cell_obj.get((gx, gy))
                 is_hover = (ht == (gx, gy))
                 in_plaza = model.plaza_x0 <= gx <= model.plaza_x1 and model.plaza_y0 <= gy <= model.plaza_y1
-                hover_col = "#f43f5e" if is_red_cursor else "#fde047"
+                hover_col = _vision_safe_color("#e879f9" if is_red_cursor else "#facc15")
 
-                # Subtle inner frame only on actionable/special tiles so game's native white grid stays crisp!
                 if is_hover:
                     mesh_canvas.create_polygon(
-                        p0[0], p0[1], p1[0], p1[1], p2[0], p2[1], p3[0], p3[1],
+                        q0[0], q0[1], q1[0], q1[1], q2[0], q2[1], q3[0], q3[1],
                         fill="", outline=hover_col, width=3
                     )
                 elif cur_sub == "terrain" and (wt > 0 or ed["elev"][idx] != 2 or in_plaza):
-                    ocol = "#2dd4bf" if in_plaza else ("#38bdf8" if wt > 0 else "#a3e635")
+                    ocol = _vision_safe_color("#2dd4bf" if in_plaza else ("#38bdf8" if wt > 0 else "#fbbf24"))
                     mesh_canvas.create_polygon(
-                        p0[0], p0[1], p1[0], p1[1], p2[0], p2[1], p3[0], p3[1],
+                        q0[0], q0[1], q1[0], q1[1], q2[0], q2[1], q3[0], q3[1],
                         fill="", outline=ocol, width=2
                     )
                 elif cur_sub == "road" and (wt > 0 or rd > 0 or (obj and obj["type"] in ("arch", "bridge", "ramp")) or in_plaza):
                     straddled = (rd > 0 and bool(model.check_dual_grid_straddle(gx, gy, edition=app_state["edition"])))
-                    ocol = "#2dd4bf" if in_plaza else ("#fb7185" if straddled else ("#38bdf8" if wt > 0 else ROAD_COLORS.get(rd, "#fb923c")))
+                    raw_c = "#2dd4bf" if in_plaza else ("#e879f9" if straddled else ("#38bdf8" if wt > 0 else ROAD_COLORS.get(rd, "#fbbf24")))
                     mesh_canvas.create_polygon(
-                        p0[0], p0[1], p1[0], p1[1], p2[0], p2[1], p3[0], p3[1],
-                        fill="", outline=ocol, width=2
+                        q0[0], q0[1], q1[0], q1[1], q2[0], q2[1], q3[0], q3[1],
+                        fill="", outline=_vision_safe_color(raw_c), width=2
                     )
 
                 pc = active_world_to_screen(gx + 0.5, gy + 0.5)
                 if pc:
+                    cx_l, cy_l = pc[0] - mx0, pc[1] - my0
                     tag_txt, tag_col = model.paint_tag_for_overlay(
                         gx, gy, edition=app_state["edition"], phase=app_state["phase"], sub_grid=cur_sub
                     )
                     if tag_txt:
-                        # High-contrast dark pill behind label so text is readable on bright white winter snow!
+                        safe_tc = hover_col if is_hover else _vision_safe_color(tag_col)
                         tw = max(28, len(tag_txt) * 11 + 8)
                         mesh_canvas.create_rectangle(
-                            pc[0] - tw // 2, pc[1] - 10, pc[0] + tw // 2, pc[1] + 10,
-                            fill="#090e1a", outline=hover_col if is_hover else "#1e293b", width=1
+                            cx_l - tw // 2, cy_l - 10, cx_l + tw // 2, cy_l + 10,
+                            fill="#090e1a", outline=hover_col if is_hover else "#334155", width=1
                         )
                         mesh_canvas.create_text(
-                            pc[0], pc[1], text=tag_txt,
-                            fill=hover_col if is_hover else tag_col,
+                            cx_l, cy_l, text=tag_txt,
+                            fill=safe_tc,
                             font=("Microsoft YaHei UI", 9, "bold")
                         )
 
-    # ---------- 25 FPS Live Visual Loop (WASD Auto-Pan + Dual-Grid Green/Red Box Snap + Probe Bubble) ----------
+    # ---------- 25 FPS Live Visual Loop (WASD Auto-Pan + Dual-Grid Green/Red Box Snap + In-HUD & Floating Probe) ----------
     def poll_visual_and_probe() -> None:
         if any_calibrated() and not app_state["hidden"]:
             u, v = get_system_cursor_pos(root)
@@ -1844,10 +2118,10 @@ def start_overlay_app(model: BlueprintModel) -> None:
 
             # 1) Visual Orthographic Mode: WASD Camera Pan Tracking + Green/Red Cursor Auto-Snap
             if app_state["coord_mode"] == "visual" and vis_tracker.active and grabber.available:
-                # 1a) Track WASD camera pan on a central 320x240 patch
                 if app_state["auto_pan_track"]:
                     pw, ph = 320, 240
-                    px0 = max(0, scr_w // 2 - pw // 2)
+                    # Sample slightly left-of-center so top-right HUD window never overlaps the pan patch
+                    px0 = max(0, min(scr_w - pw, scr_w // 3 - pw // 2))
                     py0 = max(0, scr_h // 2 - ph // 2)
                     pan_bgra = grabber.grab_bgra_rect(px0, py0, pw, ph)
                     if pan_bgra:
@@ -1856,9 +2130,11 @@ def start_overlay_app(model: BlueprintModel) -> None:
                         if vis_tracker.last_green_screen_box:
                             gx0, gy0, gx1, gy1 = vis_tracker.last_green_screen_box
                             mask_local = (int(gx0 - px0), int(gy0 - py0), int(gx1 - px0), int(gy1 - py0))
+                        ig_pan = get_overlay_ignore_boxes(px0, py0)
                         if vis_tracker.prev_pan_luma is not None:
                             du, dv = estimate_pan_delta_luma(
-                                vis_tracker.prev_pan_luma, cur_luma, step=8, max_shift=7, mask_box=mask_local
+                                vis_tracker.prev_pan_luma, cur_luma, step=8, max_shift=7,
+                                mask_box=mask_local, ignore_boxes=ig_pan
                             )
                             if du != 0.0 or dv != 0.0:
                                 vis_tracker.apply_pan_delta(du, dv)
@@ -1873,7 +2149,8 @@ def start_overlay_app(model: BlueprintModel) -> None:
                 rh = min(scr_h - ry0, roi_half * 2)
                 roi_bgra = grabber.grab_bgra_rect(rx0, ry0, rw, rh)
                 if roi_bgra:
-                    cbox = detect_cursor_box_in_bgra(roi_bgra, rw, rh, stride=2)
+                    ig_roi = get_overlay_ignore_boxes(rx0, ry0)
+                    cbox = detect_cursor_box_in_bgra(roi_bgra, rw, rh, stride=2, ignore_boxes=ig_roi)
                     if cbox is not None:
                         old_u, old_v = vis_tracker.u_origin, vis_tracker.v_origin
                         old_sub = vis_tracker.current_sub_grid
@@ -1894,9 +2171,6 @@ def start_overlay_app(model: BlueprintModel) -> None:
                     else:
                         app_state["cursor_box_kind"] = "none"
 
-            if sub_grid_changed:
-                refresh_ui()
-
             # 2) Determine current target tile (prefer snapped cursor box, fallback to mouse coordinate)
             if snapped_tile is not None:
                 gx, gy = snapped_tile
@@ -1908,24 +2182,26 @@ def start_overlay_app(model: BlueprintModel) -> None:
             if gx != -999:
                 app_state["hover_tile"] = (gx, gy)
 
+            if sub_grid_changed or (prev_ht != app_state["hover_tile"] and app_state["gps_follow_cursor"]):
+                refresh_ui()
+
             if (prev_ht != app_state["hover_tile"] or origin_moved) and app_state["ar_mesh_enabled"]:
                 redraw_ar_mesh(force=True)
 
-            # 3) Update Floating Cursor Probe Bubble
-            if app_state["probe_enabled"] and gx != -999:
+            # 3) Update BOTH Built-In HUD Inspector Card AND Optional Floating Cursor Bubble
+            if gx != -999:
                 cur_sub = vis_tracker.current_sub_grid if (app_state["coord_mode"] == "visual" and vis_tracker.active) else "road"
                 ckind = app_state["cursor_box_kind"]
                 probe_sig = (gx, gy, cur_sub, ckind, app_state["edition"], app_state["phase"])
                 if app_state["last_probe_sig"] != probe_sig:
                     app_state["last_probe_sig"] = probe_sig
-                    eff_kind = "red" if ckind == "red" else "green"
-                    info = model.inspect_tile_detail(
-                        gx, gy, edition=app_state["edition"], sub_grid=cur_sub, cursor_kind=eff_kind
-                    )
+                    info = render_tile_into_inspector(gx, gy, cur_sub, ckind, is_live_game=True)
+
                     lock_icon = "🔴红框禁放 " if ckind == "red" else ("🟢绿框吸附 " if ckind == "green" else "")
                     probe_win.configure(bg="#f43f5e" if ckind == "red" else "#14b8a6")
                     p_lbl_coord.configure(text=lock_icon + info["coord_line"])
                     p_lbl_elev.configure(text=info["elev_line"])
+                    p_lbl_water.configure(text=info["water_line"], fg=info["water_fg"])
                     p_lbl_surf.configure(text=info["surface_line"], bg=info["bg"], fg=info["fg"])
                     p_lbl_diff.configure(
                         text=info["diff_line"],
@@ -1947,20 +2223,23 @@ def start_overlay_app(model: BlueprintModel) -> None:
                                 )
                                 p_radar.create_text(px + 9, py + 9, text=ntok["sym"], fill=ntok["fg"], font=("Microsoft YaHei UI", 7, "bold"))
 
-                bw, bh = 375, 114
-                bx = u + 24 if (u + 24 + bw < scr_w - 8) else max(8, u - bw - 18)
-                by = v + 24 if (v + 24 + bh < scr_h - 8) else max(8, v - bh - 18)
-                probe_win.geometry(f"+{bx}+{by}")
-                if probe_win.state() == "withdrawn":
-                    probe_win.deiconify()
-                    probe_win.attributes("-topmost", True)
-                    set_win32_click_through(probe_win, True, tool_window=True)
-                    exclude_window_from_screen_capture(probe_win)
+                if app_state["probe_enabled"]:
+                    bw, bh = 385, 128
+                    bx = u + 26 if (u + 26 + bw < scr_w - 8) else max(8, u - bw - 20)
+                    by = v + 26 if (v + 26 + bh < scr_h - 8) else max(8, v - bh - 20)
+                    probe_win.geometry(f"+{bx}+{by}")
+                    if str(probe_win.state()) == "withdrawn":
+                        probe_win.deiconify()
+                        probe_win.attributes("-topmost", True)
+                        set_win32_click_through(probe_win, True, tool_window=True, alpha=0.94)
+                else:
+                    if str(probe_win.state()) != "withdrawn":
+                        probe_win.withdraw()
             else:
-                if probe_win.state() != "withdrawn":
+                if str(probe_win.state()) != "withdrawn":
                     probe_win.withdraw()
         else:
-            if probe_win.state() != "withdrawn":
+            if str(probe_win.state()) != "withdrawn":
                 probe_win.withdraw()
 
         root.after(40, poll_visual_and_probe)
@@ -1978,7 +2257,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
         )
         btn_ed.configure(text="v6山水" if app_state["edition"] == "v6" else "v5省力")
         btn_phase.configure(text=f"阶段:{PHASE_NAMES[app_state['phase']]}")
-        btn_tts_toggle.configure(text="🔊语音:开" if app_state["auto_tts"] else "🔇语音:关")
+        btn_tts_toggle.configure(text="🔊语音" if app_state["auto_tts"] else "🔇静音")
         lbl_calib_status.configure(text=app_state["calib_status_msg"])
         ax, ay = app_state["anchor_tile"]
         lbl_anchor_tag.configure(text=f"⊕锚:({ax},{ay})")
@@ -2003,57 +2282,98 @@ def start_overlay_app(model: BlueprintModel) -> None:
             bg="#134e4a" if app_state["auto_pan_track"] else "#1e293b",
             fg="#99f6e4" if app_state["auto_pan_track"] else "#94a3b8",
         )
+        btn_gps_follow.configure(
+            text="🎯雷达随光标:开" if app_state["gps_follow_cursor"] else "🗺️雷达看分区",
+            bg="#0d9488" if app_state["gps_follow_cursor"] else "#1e293b",
+            fg="#ffffff" if app_state["gps_follow_cursor"] else "#cbd5e1",
+        )
+
+        # Ensure built-in inspector card is always populated (even before Alt+B calibration!)
+        cur_sub = vis_tracker.current_sub_grid if (app_state["coord_mode"] == "visual" and vis_tracker.active) else "road"
+        if cal_ok and app_state["hover_tile"] is not None:
+            hx, hy = app_state["hover_tile"]
+            render_tile_into_inspector(hx, hy, cur_sub, app_state["cursor_box_kind"], is_live_game=True)
+        else:
+            px_t, py_t = app_state["preview_tile"]
+            render_tile_into_inspector(px_t, py_t, cur_sub, "none", is_live_game=False)
 
         raw_done = saved_store.get(zone["key"], [])
         done_set = set(raw_done if isinstance(raw_done, list) else [])
         done_tag = " [✓已打卡]" if scan["gy"] in done_set else ""
         lbl_row_header.configure(text=f"第 {scan['step_idx'] + 1}/{scan['total_rows']} 行 (Y={scan['gy']}) · {scan['arrow']}{done_tag}")
-        dual_hint = " · [⛰️当前地形网偏移+0.5格]" if (vis_tracker.active and is_terr) else " · [🛣️当前路面网贴齐0.0]"
+        dual_hint = " · [⛰️地形网+0.5]" if (vis_tracker.active and is_terr) else " · [🛣️路面网0.0]"
         lbl_anchor.configure(text=f"📐 起点 (X={scan['start_x']}) 距2F广场: {scan['anchor']}{dual_hint}")
         lbl_pills.configure(text=scan["pills_str"])
 
+        # Render full-color Terrain + Water + Road grid (NO stipple='gray50' black-out!)
         canvas.delete("all")
-        cw_px = max(320, canvas.winfo_width() or 504)
-        ch_px = max(150, canvas.winfo_height() or 185)
-        x0, x1 = zone["x0"], zone["x1"]
-        vis_rows = min(9, zone["y1"] - zone["y0"] + 1)
-        vy0 = max(zone["y0"], min(zone["y1"] - vis_rows + 1, scan["gy"] - vis_rows // 2))
-        cols = x1 - x0 + 1
+        cw_px = canvas.winfo_width()
+        ch_px = canvas.winfo_height()
+        if cw_px < 100:
+            cw_px = win_w - 20
+        if ch_px < 80:
+            ch_px = 176
+
+        gps_mode = bool(cal_ok and app_state["gps_follow_cursor"] and app_state["hover_tile"] is not None)
+        if gps_mode:
+            hx, hy = app_state["hover_tile"]
+            vis_cols, vis_rows = 21, 9
+            x0 = max(0, min(model.map_w - vis_cols, hx - vis_cols // 2))
+            x1 = min(model.map_w - 1, x0 + vis_cols - 1)
+            vy0 = max(0, min(model.map_h - vis_rows, hy - vis_rows // 2))
+            cols = x1 - x0 + 1
+        else:
+            x0, x1 = zone["x0"], zone["x1"]
+            vis_rows = min(9, zone["y1"] - zone["y0"] + 1)
+            vy0 = max(zone["y0"], min(zone["y1"] - vis_rows + 1, scan["gy"] - vis_rows // 2))
+            cols = x1 - x0 + 1
+
         pad_l, pad_t = 28, 16
         cell = max(10, min(23, int(min((cw_px - pad_l - 8) / max(1, cols), (ch_px - pad_t - 6) / max(1, vis_rows)))))
         grid_geom.update(pad_l=pad_l, pad_t=pad_t, cell=cell, x0=x0, vy0=vy0, cols=cols, rows=vis_rows)
 
+        ht_now = app_state["hover_tile"] if cal_ok else app_state["preview_tile"]
         for r in range(vis_rows):
             gy = vy0 + r
             py = pad_t + r * cell
-            is_act = (gy == scan["gy"])
-            canvas.create_text(14, py + cell // 2, text=str(gy), fill="#fde047" if is_act else "#64748b", font=("Consolas", 8, "bold"))
+            is_act = gps_mode or (gy == scan["gy"])
+            row_lbl_col = "#fde047" if (ht_now and gy == ht_now[1]) or (not gps_mode and gy == scan["gy"]) else "#94a3b8"
+            canvas.create_text(14, py + cell // 2, text=str(gy), fill=row_lbl_col, font=("Consolas", 8, "bold"))
             for c in range(cols):
                 gx = x0 + c
                 px = pad_l + c * cell
                 if r == 0 and (c % 2 == 0 or cell >= 18):
-                    canvas.create_text(px + cell // 2, 8, text=str(gx), fill="#64748b", font=("Consolas", 7))
+                    col_lbl_c = "#fde047" if (ht_now and gx == ht_now[0]) else "#94a3b8"
+                    canvas.create_text(px + cell // 2, 8, text=str(gx), fill=col_lbl_c, font=("Consolas", 7))
                 tok = model.classify_cell(gx, gy, edition=app_state["edition"], phase=app_state["phase"])
-                canvas.create_rectangle(px, py, px + cell, py + cell, fill=tok["bg"], outline="#0f172a", width=1)
-                if not is_act:
-                    canvas.create_rectangle(
-                        px, py, px + cell, py + cell,
-                        fill="#064e3b" if gy in done_set else "#090e1a",
-                        stipple="gray50", outline=""
-                    )
-                if cell >= 12:
-                    sym = "✓" if (gy in done_set and not is_act) else tok["sym"]
+                if is_act:
+                    fill_c = tok["bg"]
+                    txt_c = tok["fg"]
+                elif gy in done_set:
+                    fill_c = _blend_hex(tok["bg"], "#064e3b", 0.42)
+                    txt_c = "#a7f3d0"
+                else:
+                    fill_c = _blend_hex(tok["bg"], "#0b1324", 0.52)
+                    txt_c = "#cbd5e1"
+
+                canvas.create_rectangle(px, py, px + cell, py + cell, fill=fill_c, outline="#0f172a", width=1)
+                if cell >= 11:
+                    sym = "✓" if (not gps_mode and gy in done_set and not is_act) else tok["sym"]
                     canvas.create_text(
                         px + cell // 2, py + cell // 2, text=sym,
-                        fill=tok["fg"] if is_act else "#94a3b8",
+                        fill=txt_c,
                         font=("Microsoft YaHei UI", max(7, cell // 2 - 1), "bold")
                     )
                 if (gx, gy) == (ax, ay):
                     canvas.create_rectangle(px + 1, py + 1, px + cell - 1, py + cell - 1, outline="#38bdf8", width=2)
+                if ht_now == (gx, gy):
+                    hc = "#f43f5e" if (cal_ok and app_state["cursor_box_kind"] == "red") else "#fde047"
+                    canvas.create_rectangle(px, py, px + cell, py + cell, outline=hc, width=2)
 
-        act_r = scan["gy"] - vy0
-        ry = pad_t + act_r * cell
-        canvas.create_rectangle(pad_l - 1, ry - 1, pad_l + cols * cell + 1, ry + cell + 1, outline="#fde047", width=2)
+        if not gps_mode and vy0 <= scan["gy"] < vy0 + vis_rows:
+            act_r = scan["gy"] - vy0
+            ry = pad_t + act_r * cell
+            canvas.create_rectangle(pad_l - 1, ry - 1, pad_l + cols * cell + 1, ry + cell + 1, outline="#fde047", width=2)
 
     # ---------- Action Dispatcher ----------
     def trigger_action(act: str) -> None:
@@ -2062,7 +2382,8 @@ def start_overlay_app(model: BlueprintModel) -> None:
 
         if act == "toggle_lock":
             app_state["click_through"] = not app_state["click_through"]
-            set_win32_click_through(root, app_state["click_through"], tool_window=False)
+            cur_alpha = app_state["opacities"][app_state["opacity_idx"]]
+            set_win32_click_through(root, app_state["click_through"], tool_window=False, alpha=cur_alpha)
             refresh_ui()
 
         elif act == "toggle_subgrid":
@@ -2075,7 +2396,12 @@ def start_overlay_app(model: BlueprintModel) -> None:
             refresh_ui()
 
         elif act == "visual_one_key_lock":
-            # 1-Key Visual Auto-Lock using the game's bright green brush cursor box & inner brush icon!
+            # Temporarily hide local AR mesh so BitBlt sees 100% pure game pixels
+            was_mesh = (str(mesh_win.state()) != "withdrawn")
+            if was_mesh:
+                mesh_win.withdraw()
+                mesh_win.update_idletasks()
+
             u, v = get_system_cursor_pos(root)
             ax, ay = app_state["anchor_tile"]
             cbox = None
@@ -2085,12 +2411,16 @@ def start_overlay_app(model: BlueprintModel) -> None:
                 rw, rh = min(scr_w - rx0, 640), min(scr_h - ry0, 640)
                 bgra = grabber.grab_bgra_rect(rx0, ry0, rw, rh)
                 if bgra:
-                    cbox = detect_cursor_box_in_bgra(bgra, rw, rh, stride=1)
+                    cbox = detect_cursor_box_in_bgra(
+                        bgra, rw, rh, stride=1, ignore_boxes=get_overlay_ignore_boxes(rx0, ry0)
+                    )
                 if cbox is None or cbox["kind"] != "green":
                     rx0, ry0 = 0, 0
                     full_bgra = grabber.grab_bgra_rect(0, 0, scr_w, scr_h)
                     if full_bgra:
-                        full_c = detect_cursor_box_in_bgra(full_bgra, scr_w, scr_h, stride=2)
+                        full_c = detect_cursor_box_in_bgra(
+                            full_bgra, scr_w, scr_h, stride=2, ignore_boxes=get_overlay_ignore_boxes(0, 0)
+                        )
                         if full_c is not None and (cbox is None or full_c["kind"] == "green"):
                             cbox = full_c
 
@@ -2105,35 +2435,39 @@ def start_overlay_app(model: BlueprintModel) -> None:
                 vis_tracker.lock_with_box(ax, ay, rx0 + cbox["x0"], ry0 + cbox["y0"], cbox["pitch"], sub_grid=det_sub)
                 app_state["probe_enabled"] = True
                 app_state["ar_mesh_enabled"] = True
+                app_state["gps_follow_cursor"] = True
                 app_state["hover_tile"] = (ax, ay)
                 app_state["cursor_box_kind"] = "green"
                 app_state["last_probe_sig"] = None
                 sub_lbl = "⛰️地形半格+0.5" if det_sub == "terrain" else "🛣️路面整格0.0"
                 app_state["calib_status_msg"] = (
-                    f"✅ 锁定({ax},{ay}) 单格={cbox['pitch']:.0f}px [{sub_lbl}] · 切换铲子/铺路将自动平移0.5格！"
+                    f"✅ 锁定({ax},{ay}) 单格={cbox['pitch']:.0f}px [{sub_lbl}] · 下方探测卡与地图已开始实时跟随光标！"
                 )
                 save_store()
                 redraw_ar_mesh(force=True)
                 if app_state["auto_tts"]:
-                    tts.speak(f"绿框双网格锁定成功，单格{round(cbox['pitch'])}像素")
+                    tts.speak(f"绿框锁定成功，单格{round(cbox['pitch'])}像素")
             elif cbox is not None and cbox["kind"] == "red":
+                if was_mesh:
+                    redraw_ar_mesh(force=True)
                 app_state["calib_status_msg"] = (
                     "⚠️ 当前光标为【红色禁放框】(跨崖有高度视差)！请移到旁边【荧光绿有效格】再按 Alt+B 定标"
                 )
             else:
                 vis_tracker.lock_manual_point(ax, ay, float(u), float(v))
                 app_state["probe_enabled"] = True
-                app_state["ar_mesh_enabled"] = True
+                app_state["gps_follow_cursor"] = True
+                app_state["hover_tile"] = (ax, ay)
                 app_state["last_probe_sig"] = None
                 app_state["calib_status_msg"] = (
-                    f"⚠️ 未扫到荧光绿框，已按鼠标位置对齐({ax},{ay}) (建议切到1格铺路/地形绿框再按 Alt+B 自动量格宽)"
+                    f"⚠️ 未扫到荧光绿框，已按鼠标位置对齐({ax},{ay}) (切到1格铺路/铲子绿框再按 Alt+B 可自动量格宽)"
                 )
                 save_store()
-                redraw_ar_mesh(force=True)
+                if was_mesh:
+                    redraw_ar_mesh(force=True)
             refresh_ui()
 
         elif act == "calib_point_4":
-            # Fallback 4-point oblique perspective calibration
             u, v = get_system_cursor_pos(root)
             pts: List[Point2D] = app_state["calib_screen_pts"]
             pts.append((float(u), float(v)))
@@ -2154,6 +2488,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
                     app_state["coord_mode"] = "homography"
                     app_state["probe_enabled"] = True
                     app_state["ar_mesh_enabled"] = True
+                    app_state["gps_follow_cursor"] = True
                     app_state["calib_status_msg"] = f"✅ {msg}"
                     redraw_ar_mesh(force=True)
                 else:
@@ -2166,7 +2501,9 @@ def start_overlay_app(model: BlueprintModel) -> None:
             homography.clear()
             mesh_win.withdraw()
             probe_win.withdraw()
-            app_state["calib_status_msg"] = "已重置：请把游戏荧光绿框停在锚格上，按 1 下 Alt+B 自动锁定"
+            app_state["hover_tile"] = None
+            app_state["last_probe_sig"] = None
+            app_state["calib_status_msg"] = "已重置：请把游戏荧光绿框停在锚格(如79,91)上，按 1 下 Alt+B 自动锁定"
             refresh_ui()
 
         elif act == "resnap_one":
