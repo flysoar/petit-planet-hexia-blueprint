@@ -516,6 +516,9 @@
             </div>
           </div>
 
+          <!-- Dynamic Dual-Grid (+0.5, +0.5) Alignment & Build-Order Reminder -->
+          <div id="dualGridBanner" style="padding:7px 10px;border-radius:8px;font-size:12px;line-height:1.45;border:1px solid var(--border);background:var(--card);"></div>
+
           <!-- Numbered RLE Segment Pills -->
           <div id="rleStrip" class="rle-strip" role="list" aria-label="当前行连续方块口诀"></div>
 
@@ -588,9 +591,9 @@
     <section id="desktopSolutions" class="card">
       <div class="row">
         <div>
-          <h2>🖥️ 单显示器玩《星布谷地》四大辅助施工方案对比（含真·鼠标穿透程序 &amp; 现成成熟工具参考）</h2>
+          <h2>🖥️ 单显示器玩《星布谷地》四大辅助施工方案对比（含绿框视觉一键锁定 &amp; 双网格自动对齐程序）</h2>
           <p class="sub">
-            借鉴《Minecraft》投影模组 <b>Litematica</b>（逐层切片+材料清单）、十字绣/拼豆神器 <b>Pattern Keeper</b>（蛇形逐行连续格报数）与画师置顶参考工具 <b>PureRef / OnTopReplica</b>，为你整理最顺手的单屏组合：
+            借鉴《Minecraft》投影模组 <b>Litematica</b>（逐层切片+贴地印字）、十字绣/拼豆神器 <b>Pattern Keeper</b>（蛇形逐行连续格报数）与画师置顶工具 <b>PureRef / OnTopReplica</b>，并针对实机 <b>山体水域 (+0.5) ⇄ 路面家具 (0.0) 双偶交错网格</b> 深度适配：
           </p>
         </div>
       </div>
@@ -609,16 +612,16 @@
             <tr>
               <td><b>① 本页内置：浏览器置顶画中画 HUD + 媒体键盲操</b><br/><span class="badge" style="margin-top:4px;">零安装 · 即开即用</span></td>
               <td>无需安装任何软件，Chrome / Edge 直接使用</td>
-              <td>置顶浮在无边框游戏角落；自动把当前行拆成<b>蛇形走位口诀</b>并语音播报；通过<b>系统媒体键（⏭下一曲）</b>可在游戏前台免切窗换行！</td>
+              <td>置顶浮在无边框游戏角落；自动把当前行拆成<b>蛇形走位口诀</b>（自动标出 <code>½</code> 双网格跨水/跨崖半格边）并语音播报；通过<b>系统媒体键（⏭下一曲）</b>可在游戏前台免切窗换行！</td>
               <td>1. 游戏画面设为<b>无边框窗口化</b><br/>2. 点击本页 <b>「📌 弹出游戏置顶悬浮窗」</b><br/>3. 点击 <b>「🎧 开启键盘下一曲盲操」</b>，在游戏里按键盘/耳机 <span class="kbd">⏭</span> 换行听口诀</td>
             </tr>
             <tr>
-              <td><b>② 本仓库配套：Windows 真·鼠标穿透 + 俯视描图网格悬浮程序</b><br/><span class="badge-sec mono" style="margin-top:4px;">tools/hexia_overlay_hud.py</span></td>
-              <td>Windows 键鼠党终极神器（Python 标准库零依赖，免 <code>pip</code>）</td>
-              <td><b>100% 鼠标点击穿透</b>（左键挖地直接穿过悬浮窗点进游戏，绝不抢焦点）！支持游戏内<b>全局热键</b>换行报数，且独创<b>「俯视创物视角·半透明网格对位描图尺」</b>双模式！</td>
-              <td>双击运行仓库内 <code>tools/启动单屏悬浮HUD.bat</code>（自动请求管理员权限以兼容游戏前台热键），或终端执行：
+              <td><b>② 本仓库配套：Windows 绿框视觉一键锁定 + 双网格贴地印字探针</b><br/><span class="badge-sec mono" style="margin-top:4px;">tools/hexia_overlay_hud.py</span></td>
+              <td>Windows 键鼠党终极神器（纯外部零读内存，Python 标准库免 <code>pip</code>）</td>
+              <td>自动识别游戏 <b>K 建设视角荧光绿选框</b>，1 键自动测算格宽并锁死原点！<b>全自动识别并切换「路面整格 (0.0) ⇄ 山体水域半格 (+0.5)」双网格</b>，支持 <b>WASD 平移镜头自动画面跟随</b>、<b>游戏白格内直接印出层高/路面填色标签</b>与<b>跨崖红框禁放原因探针气泡</b>（100% 鼠标点击穿透）！</td>
+              <td>双击运行仓库内 <code>tools/启动单屏悬浮HUD.bat</code>，或终端执行：
                 <div class="code-cmd mono">python tools/hexia_overlay_hud.py</div>
-                热键：<span class="kbd">F8</span> 锁定鼠标穿透 · <span class="kbd">Alt+↓/↑</span> 换行+语音 · <span class="kbd">Alt+M</span> 切换「俯视描图网格尺」 · <span class="kbd">Alt+O</span> 调透明度
+                热键：游戏绿框对准锚格按 <span class="kbd">Alt+B</span> 1秒视觉锁定 · <span class="kbd">Alt+T</span> 切换路面/地形(+0.5)双网 · <span class="kbd">Alt+G</span> 网格贴地印字 · <span class="kbd">Alt+P</span> 光标探针气泡 · <span class="kbd">F8</span> 鼠标穿透锁
               </td>
             </tr>
             <tr>
@@ -913,7 +916,33 @@
         document.getElementById('totalSavedBadge').textContent = `已打卡 ${total} 行`;
       }
 
-      /* ================= 4. Cell Classification & Run-Length Chant Engine ================= */
+      /* ================= 4. Cell Classification & Dual-Grid Straddle Engine ================= */
+      function checkDualGridStraddle(gx, gy) {
+        if (gx < 0 || gx >= MAP_W || gy < 0 || gy >= MAP_H) return '';
+        const idx = gy * MAP_W + gx;
+        if (baseZones[idx] !== 2) return '';
+        if (gx >= PLAZA_X0 && gx <= PLAZA_X1 && gy >= PLAZA_Y0 && gy <= PLAZA_Y1) return '';
+        const obj = cellObjMap.get(`${gx},${gy}`);
+        if (obj && (obj.type === 'arch' || obj.type === 'bridge' || obj.type === 'ramp')) return '';
+        const ed = EDITIONS[state.edition];
+        if (ed.water[idx] > 0) return '双网格交界(东南半格入水)';
+        let waterCorners = 0;
+        const elevs = new Set();
+        const corners = [[gx - 1, gy - 1], [gx, gy - 1], [gx - 1, gy], [gx, gy]];
+        for (let i = 0; i < 4; i++) {
+          const nx = corners[i][0], ny = corners[i][1];
+          if (nx >= 0 && nx < MAP_W && ny >= 0 && ny < MAP_H) {
+            const nidx = ny * MAP_W + nx;
+            const nz = baseZones[nidx];
+            if (nz === 0 || ed.water[nidx] > 0) waterCorners++;
+            else if (nz === 1 || nz === 2 || nz === 4) elevs.add(ed.elev[nidx]);
+          }
+        }
+        if (waterCorners > 0) return `⚠️双网格跨水(${waterCorners}/4角压水：路缩半格，花卉禁放可改摆围栏/盆栽)`;
+        if (elevs.size > 1) return `⚠️双网格跨崖(${Array.from(elevs).sort((a,b)=>a-b).map(v=>v+'F').join('/')}：路缩半格，花卉禁放可摆围栏/外扩1格地形)`;
+        return '';
+      }
+
       function classifyCell(gx, gy) {
         const idx = gy * MAP_W + gx;
         const z = baseZones[idx];
@@ -990,7 +1019,9 @@
             return { key: `rp:${obj.id}`, label: `坡道 ${obj.id}(${obj.fromL}→${obj.toL}F)`, voice: `坡道${obj.fromL}上${obj.toL}层`, sym: '坡', bg: '#fed7aa', fg: '#7c2d12', muted: false };
           }
           if (rd > 0) {
-            return { key: `rd:${rd}`, label: `${lv}F ${ROAD_SHORT[rd]}`, voice: ROAD_SHORT[rd], sym: ROAD_SHORT[rd][0], bg: ROAD_COLORS[rd], fg: '#ffffff', muted: false };
+            const strad = checkDualGridStraddle(gx, gy);
+            const hTag = strad ? '½' : '';
+            return { key: `rd:${rd}:${hTag}`, label: `${lv}F ${ROAD_SHORT[rd]}${hTag}`, voice: ROAD_SHORT[rd], sym: ROAD_SHORT[rd][0], bg: ROAD_COLORS[rd], fg: '#ffffff', muted: false, straddle: !!strad };
           }
           return { key: 'noroad', label: '不铺路(留草)', voice: '留空', sym: '·', bg: '#334155', fg: '#94a3b8', muted: true };
         }
@@ -1041,7 +1072,9 @@
           return { key: `wt1:${lv}`, label: `${lv}F水渠`, voice: `${lv}层水渠`, sym: '~', bg: '#3b82f6', fg: '#ffffff', muted: false };
         }
         if (rd > 0) {
-          return { key: `rd:${lv}:${rd}`, label: `${lv}F${ROAD_SHORT[rd]}`, voice: `${lv}层${ROAD_SHORT[rd]}`, sym: String(lv), bg: ROAD_COLORS[rd], fg: '#ffffff', muted: false };
+          const strad = checkDualGridStraddle(gx, gy);
+          const hTag = strad ? '½' : '';
+          return { key: `rd:${lv}:${rd}:${hTag}`, label: `${lv}F${ROAD_SHORT[rd]}${hTag}`, voice: `${lv}层${ROAD_SHORT[rd]}`, sym: String(lv), bg: ROAD_COLORS[rd], fg: '#ffffff', muted: false, straddle: !!strad };
         }
         if (obj && obj.type === 'decor') {
           if (obj.eco === 'flower' && ((gx + gy) % 2 === 1)) {
@@ -1397,7 +1430,11 @@
             ctx.lineWidth = 0.8;
             ctx.strokeRect(px, py, cellPx, cellPx);
 
-            if (state.showDiffRing && diffMask[idx]) {
+            if (tok.straddle) {
+              ctx.strokeStyle = '#fb7185';
+              ctx.lineWidth = 1.6;
+              ctx.strokeRect(px + 1, py + 1, cellPx - 2, cellPx - 2);
+            } else if (state.showDiffRing && diffMask[idx]) {
               ctx.strokeStyle = ed.water[idx] > 0 ? '#fde047' : '#fb7185';
               ctx.lineWidth = 1.6;
               ctx.strokeRect(px + 1, py + 1, cellPx - 2, cellPx - 2);
@@ -1872,6 +1909,13 @@
         document.getElementById('curRowDoneTag').style.display = isCurDone ? 'inline-flex' : 'none';
         document.getElementById('curPlazaAnchor').textContent = `📐 起点距2F广场：${plazaOffset(scan.firstCell.x, scan.firstCell.y)}`;
 
+        const dgEl = document.getElementById('dualGridBanner');
+        if (state.phase === 'elev' || state.phase === 'water' || state.phase === 'diff') {
+          dgEl.innerHTML = '⛰️ <b>双网格对齐提示【当前：山体/水域对偶网 (+0.5, +0.5)】</b>：游戏白色网格线会<b>切过 2F 露卡树广场石沿正中央</b>（较路面网往东南错开半格）。请严格按 <b>①先铲层高 ➔ ②次挖水系 ➔ ③再架桥坡 ➔ ④最后铺路摆家具</b> 顺序施工！';
+        } else {
+          dgEl.innerHTML = '🛣️ <b>双网格对齐提示【当前：路面/家具/建筑主网 (0.0, 0.0)】</b>：游戏白色网格线<b>100% 贴齐 2F 广场石沿外框</b>。标有 <b><code>½</code>（珊瑚边）</b> 的水岸/崖边格因与地形网错开半格，铺路会缩成半格窄边；花卉/建筑若遇<b>红框禁放</b>，可改摆<b>灌木围栏 / 岩石围栏 / 盆栽 / 蘑菇灯</b>或留半格草岸！';
+        }
+
         // RLE Pills
         const strip = document.getElementById('rleStrip');
         strip.innerHTML = scan.segments.map((s, idx) => {
@@ -2142,7 +2186,8 @@
         if (col >= 0 && col < g.cols && row >= 0 && row < g.rows) {
           const gx = g.x0 + col, gy = g.y0 + row;
           const tok = classifyCell(gx, gy);
-          document.getElementById('canvasHoverInfo').textContent = `(${gx}, ${gy}) · ${tok.label} · [${plazaOffset(gx, gy)}]`;
+          const strad = checkDualGridStraddle(gx, gy);
+          document.getElementById('canvasHoverInfo').textContent = `(${gx}, ${gy}) · ${tok.label} · [${plazaOffset(gx, gy)}]${strad ? ' · ' + strad : ''}`;
         }
       });
 
