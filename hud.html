@@ -1,0 +1,2233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《星布谷地》单屏施工辅助 HUD — 置顶画中画小窗 · 逐行口诀与语音报数领航员</title>
+  <meta name="description" content="专为单显示器玩《星布谷地 Petit Planet》打造的零封号风险外部施工辅助工具：支持浏览器原生置顶画中画(PiP)悬浮小窗、蛇形折返逐行连续格数口诀、五阶段分层滤镜、TTS语音报数、键盘媒体键游戏内盲操与施工进度存档。" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --card-alt: #f8fafc;
+      --border: #cbd5e1;
+      --border-subtle: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #475569;
+      --primary: #0d9488;
+      --primary-hover: #0f766e;
+      --primary-fg: #ffffff;
+      --primary-soft: #ccfbf1;
+      --primary-soft-fg: #115e59;
+      --accent: #ea580c;
+      --accent-soft: #ffedd5;
+      --accent-fg: #9a3412;
+      --success: #16a34a;
+      --success-soft: #dcfce7;
+      --secondary: #e2e8f0;
+      --secondary-fg: #1e293b;
+      --canvas-bg: #0f172a;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      --shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.10);
+    }
+    [data-theme="dark"] {
+      --bg: #090e1a;
+      --card: #111827;
+      --card-alt: #172033;
+      --border: #283548;
+      --border-subtle: #1e293b;
+      --fg: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #14b8a6;
+      --primary-hover: #2dd4bf;
+      --primary-fg: #042f2e;
+      --primary-soft: #134e4a;
+      --primary-soft-fg: #99f6e4;
+      --accent: #fb923c;
+      --accent-soft: #431407;
+      --accent-fg: #fed7aa;
+      --success: #22c55e;
+      --success-soft: #052e16;
+      --secondary: #1e293b;
+      --secondary-fg: #e2e8f0;
+      --canvas-bg: #060a12;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.38);
+      --shadow-lg: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      padding: 14px 16px 96px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container {
+      max-width: 1340px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 15px 16px;
+      box-shadow: var(--shadow);
+    }
+    .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .row-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+    h2 { margin: 0; font-size: 15px; font-weight: 700; }
+    h3 { margin: 0; font-size: 13.5px; font-weight: 700; }
+    .sub { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 6px;
+      font-size: 12px; font-weight: 600; background: var(--primary); color: var(--primary-fg);
+    }
+    .badge-sec {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px;
+      font-size: 12px; font-weight: 600; background: var(--secondary); color: var(--secondary-fg);
+    }
+    .badge-warn {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px;
+      font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent-fg);
+    }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 6px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card); color: var(--fg);
+      cursor: pointer; text-decoration: none;
+      transition: background .14s, border-color .14s, transform .08s, opacity .14s;
+      white-space: nowrap; user-select: none;
+    }
+    .btn:hover { background: var(--card-alt); border-color: var(--primary); }
+    .btn:active { transform: translateY(1px); }
+    .btn.active, .btn-primary {
+      background: var(--primary); color: var(--primary-fg); border-color: var(--primary);
+    }
+    .btn-primary:hover { background: var(--primary-hover); color: var(--primary-fg); }
+    .btn-accent {
+      background: var(--accent); color: #ffffff; border-color: var(--accent);
+    }
+    .btn-accent:hover { opacity: 0.92; background: var(--accent); }
+    .btn-sm { padding: 4px 9px; font-size: 11.5px; border-radius: 7px; }
+    .btn-lg { padding: 9px 16px; font-size: 13.5px; border-radius: 10px; }
+
+    .seg-group {
+      display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px;
+      border-radius: 9px; background: var(--secondary); border: 1px solid var(--border-subtle);
+    }
+    .seg-group .btn {
+      border-color: transparent; background: transparent; padding: 4px 9px; font-size: 12px;
+    }
+    .seg-group .btn.active {
+      background: var(--primary); color: var(--primary-fg); box-shadow: var(--shadow);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (min-width: 1060px) {
+      .workspace {
+        grid-template-columns: 350px 1fr;
+      }
+    }
+
+    /* Left Zone Picker & Overview Minimap */
+    .minimap-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 169 / 140;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0c4a6e;
+      touch-action: none;
+      user-select: none;
+    }
+    .minimap-wrap canvas {
+      width: 100%; height: 100%; display: block; cursor: crosshair;
+    }
+    .zone-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 10px;
+    }
+    .zone-list {
+      max-height: 250px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-top: 8px;
+      padding-right: 3px;
+    }
+    .zone-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-subtle);
+      background: var(--card-alt); color: var(--fg); cursor: pointer; text-align: left;
+      font-size: 12px; transition: border-color .14s, background .14s;
+    }
+    .zone-item:hover { border-color: var(--primary); }
+    .zone-item.active {
+      background: var(--primary-soft); color: var(--primary-soft-fg);
+      border-color: var(--primary); font-weight: 700;
+    }
+    .zone-prog {
+      font-size: 11px; padding: 1px 6px; border-radius: 99px;
+      background: var(--secondary); color: var(--secondary-fg); flex-shrink: 0;
+    }
+    .zone-prog.done { background: var(--success-soft); color: var(--success); font-weight: 700; }
+
+    .box-inputs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px;
+    }
+    .box-inputs label {
+      display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted);
+    }
+    .box-inputs input, select.select-sm {
+      padding: 5px 7px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--card); color: var(--fg); font-size: 12px; width: 100%;
+    }
+
+    /* Right Main Construction Cockpit */
+    .cockpit-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle);
+    }
+    .chant-panel {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .anchor-banner {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .step-title {
+      font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .dir-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 10px; border-radius: 7px; font-size: 12.5px; font-weight: 700;
+      background: var(--primary-soft); color: var(--primary-soft-fg);
+    }
+
+    /* Run-Length Segment Pills (Pattern Keeper / Bead Row Counter style) */
+    .rle-strip {
+      display: flex; flex-wrap: wrap; align-items: stretch; gap: 7px;
+    }
+    .rle-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 11px; border-radius: 10px;
+      border: 2px solid var(--border);
+      background: var(--card);
+      cursor: pointer;
+      transition: transform .1s, border-color .12s, box-shadow .12s;
+      user-select: none;
+    }
+    .rle-pill:hover { transform: translateY(-1px); border-color: var(--primary); }
+    .rle-pill.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.22);
+    }
+    .rle-pill.muted-pill { opacity: 0.62; }
+    .rle-idx {
+      font-size: 10.5px; font-weight: 700; color: var(--muted);
+    }
+    .rle-swatch {
+      width: 24px; height: 24px; border-radius: 6px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 800; border: 1px solid rgba(15,23,42,0.28);
+      flex-shrink: 0;
+    }
+    .rle-body { display: flex; flex-direction: column; line-height: 1.25; }
+    .rle-main { font-size: 13.5px; font-weight: 800; display: flex; align-items: baseline; gap: 5px; }
+    .rle-cnt { font-size: 16px; font-weight: 900; color: var(--primary); }
+    .rle-pill.selected .rle-cnt { color: var(--accent); }
+    .rle-sub { font-size: 10.5px; color: var(--muted); }
+
+    .voice-line {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 10px; border-radius: 8px; background: var(--secondary); font-size: 12px;
+    }
+
+    /* Main HUD Zoomed Grid Canvas */
+    .hud-stage-grid {
+      display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px;
+    }
+    @media (min-width: 920px) {
+      .hud-stage-grid { grid-template-columns: 1fr 250px; }
+    }
+    .hud-canvas-box {
+      position: relative;
+      width: 100%;
+      min-height: 340px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--canvas-bg);
+    }
+    .hud-canvas-box canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      cursor: pointer;
+    }
+
+    .progress-track {
+      width: 100%; height: 7px; border-radius: 99px; background: var(--secondary); overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; background: var(--primary); transition: width .2s ease;
+    }
+    .timer-fill {
+      height: 100%; background: var(--accent); transition: width .15s linear;
+    }
+
+    .check-label {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 12px; cursor: pointer; user-select: none;
+    }
+    .check-label input { accent-color: var(--primary); cursor: pointer; }
+
+    .stat-list {
+      display: flex; flex-direction: column; gap: 6px; font-size: 12px; margin-top: 8px;
+    }
+    .stat-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 5px 8px; border-radius: 7px; background: var(--card-alt); border: 1px solid var(--border-subtle);
+    }
+
+    /* Sticky Bottom Action Deck (Single-Hand / Mobile / Quick Step) */
+    .bottom-deck {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 50;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      box-shadow: var(--shadow-lg);
+      padding: 10px 16px;
+    }
+    .bottom-deck-inner {
+      max-width: 1340px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .deck-main-btns {
+      display: flex; align-items: center; gap: 8px; flex: 1; justify-content: center;
+    }
+    .deck-next-btn {
+      min-width: 210px;
+      padding: 10px 20px;
+      font-size: 14.5px;
+      font-weight: 800;
+    }
+
+    /* Reference Solutions Comparison Table */
+    table.cmp-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+    table.cmp-table th, table.cmp-table td {
+      border-bottom: 1px solid var(--border-subtle); padding: 9px 10px; text-align: left; vertical-align: top;
+    }
+    table.cmp-table th { background: var(--card-alt); color: var(--muted); font-weight: 700; }
+    .kbd {
+      display: inline-block; padding: 1px 6px; border-radius: 5px;
+      border: 1px solid var(--border); background: var(--card-alt);
+      font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700;
+    }
+    .code-cmd {
+      padding: 8px 11px; border-radius: 8px; background: #0f172a; color: #e2e8f0;
+      font-size: 12px; overflow-x: auto; margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="card">
+      <div class="row">
+        <div>
+          <div class="row-left">
+            <span class="badge">🛠️ 单屏施工领航员 · 零封号纯外部辅助</span>
+            <h1>《星布谷地》禾夏 169×140 置顶画中画 HUD &amp; 逐行口诀报数器</h1>
+          </div>
+          <p class="sub">
+            游戏设为<b>「无边框窗口化」</b>后，点击右侧<b>「📌 弹出游戏置顶悬浮窗」</b>即可钉在屏幕角落；支持<b>蛇形折返走位口诀、五阶段分层滤镜、TTS语音报数与键盘媒体键（⏭下一曲）免切窗盲操</b>。
+          </p>
+        </div>
+        <nav class="row-left" aria-label="站点导航">
+          <button id="btnOpenPipTop" class="btn btn-accent btn-lg">📌 弹出游戏置顶悬浮窗 (PiP HUD)</button>
+          <a id="linkBackBlueprint" href="./index.html" class="btn">📐 返回全岛交互蓝图</a>
+          <a href="./plan.html" class="btn">📖 文字施工总册</a>
+          <a href="./gallery.html" class="btn">🎨 3D效果图画廊</a>
+          <button id="themeBtn" class="btn">🌙 深浅色</button>
+        </nav>
+      </div>
+
+      <!-- Quick Anti-Alt-Tab Toolbar -->
+      <div class="row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-subtle);">
+        <div class="row-left">
+          <span style="font-size:12px;font-weight:700;">🔀 蓝图版本：</span>
+          <div id="hudEditionGroup" class="seg-group">
+            <button id="btnHudV6" data-ed="v6" class="btn active">🌊🏔️ v6.0 进阶山水版</button>
+            <button id="btnHudV5" data-ed="v5" class="btn">📐 v5.0 省力方正版</button>
+          </div>
+
+          <span style="font-size:12px;font-weight:700;margin-left:6px;">⛏️ 施工阶段滤镜：</span>
+          <div id="phaseGroup" class="seg-group">
+            <button data-phase="all" class="btn active" title="同时显示层高、水体、道路与桥坡">🗺️ 全要素</button>
+            <button data-phase="elev" class="btn" title="第一步平推土台：自动合并同海拔格，忽略路面装饰">① 仅铲层高</button>
+            <button data-phase="water" class="btn" title="第二步挖水封岸：清晰区分留岸格与水渠/鱼湖/叠瀑">② 仅挖水系</button>
+            <button data-phase="road" class="btn" title="第三步铺路架桥：仅报7色道路与15桥36坡">③ 仅铺路桥</button>
+            <button data-phase="diff" class="btn" title="仅高亮 v5.0 升级到 v6.0 需要改动的圆角与曲水格">✨ 仅v6改造差</button>
+          </div>
+        </div>
+
+        <div class="row-left">
+          <button id="btnMediaKey" class="btn" title="开启静音音轨接管系统媒体键：在游戏内按键盘/耳机【下一曲⏭】直接跳下一行并语音播报！">
+            🎧 开启键盘「下一曲⏭」游戏内盲操
+          </button>
+          <a href="#desktopSolutions" class="btn btn-sm">🪟 真·鼠标穿透脚本 &amp; 现成工具对比 ↓</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Workspace -->
+    <main class="workspace">
+      <!-- Left Sidebar: Zone Picker & Minimap -->
+      <aside class="card" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="row">
+          <h2>📍 1. 选择当前施工分区</h2>
+          <span id="totalSavedBadge" class="badge-sec mono">已打卡 0 行</span>
+        </div>
+        <p class="sub" style="margin:0;">可在缩略图上<b>点击定位</b>或<b>按住拖拽自由框选</b>任意施工范围（橙框=当前施工区，黄线=当前行，青框=2F广场）：</p>
+
+        <div class="minimap-wrap">
+          <canvas id="miniCanvas"></canvas>
+        </div>
+
+        <div id="zoneCatTabs" class="zone-tabs">
+          <button data-cat="scenic" class="btn btn-sm active">🌊 8大山水区</button>
+          <button data-cat="yards" class="btn btn-sm">🏡 24处院落街区</button>
+          <button data-cat="chunks" class="btn btn-sm">🧱 16×16区块</button>
+        </div>
+
+        <div id="zoneList" class="zone-list"></div>
+
+        <div style="border-top:1px solid var(--border-subtle);padding-top:8px;margin-top:4px;">
+          <div class="row">
+            <span style="font-size:12px;font-weight:700;">✏️ 自定义范围微调 (建议宽 12~28 格)</span>
+            <button id="btnDragMode" class="btn btn-sm" title="切换缩略图操作方式">🖱️ 缩略图：拖拽框选</button>
+          </div>
+          <div class="box-inputs">
+            <label>西 X起<input id="inpX0" type="number" min="0" max="168" class="mono" /></label>
+            <label>东 X止<input id="inpX1" type="number" min="0" max="168" class="mono" /></label>
+            <label>北 Y起<input id="inpY0" type="number" min="0" max="139" class="mono" /></label>
+            <label>南 Y止<input id="inpY1" type="number" min="0" max="139" class="mono" /></label>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Cockpit: Active Row Formula, Zoomed Canvas & Controls -->
+      <section class="card">
+        <div class="cockpit-bar">
+          <div>
+            <div class="row-left">
+              <h2 id="zoneTitle">🌙 U4 · 萨飞里 92格新月翡翠大湖 &amp; 探水木钓栈</h2>
+              <span id="zoneDimBadge" class="badge-sec mono">18×19 格</span>
+              <span id="pipStateBadge" class="badge-warn" style="display:none;">📌 置顶小窗同步中</span>
+            </div>
+            <div id="zoneTipText" class="sub"></div>
+          </div>
+
+          <div class="row-left">
+            <button id="btnOpenPipCockpit" class="btn btn-primary">📌 弹出置顶小窗 (PiP)</button>
+            <button id="btnVideoPipFallback" class="btn btn-sm" title="使用视频流画中画模式弹出纯画面迷你悬浮窗（兼容所有桌面浏览器）">📺 纯画面迷你窗</button>
+          </div>
+        </div>
+
+        <!-- Direction, Row Order & Voice/Timer Bar -->
+        <div class="row" style="margin-top:10px;gap:8px;">
+          <div class="row-left">
+            <span style="font-size:12px;font-weight:700;">🚶 游戏内走位方向：</span>
+            <div id="walkDirGroup" class="seg-group">
+              <button data-walk="snake" class="btn active" title="奇行从西向东走，偶行原地折返从东向西走，省去一半空跑！">🐍 横向蛇形折返 (推荐)</button>
+              <button data-walk="we" class="btn">➡️ 固定西→东</button>
+              <button data-walk="ew" class="btn">⬅️ 固定东→西</button>
+              <button data-walk="ns" class="btn">⬇️ 纵向北→南</button>
+              <button data-walk="vsnake" class="btn">🐍 纵向蛇形</button>
+            </div>
+
+            <button id="btnReverseOrder" class="btn btn-sm" title="反转推进顺序（例如从南往北逐行推进，适合从广场北缘往北边走边铲）">
+              🔽 推进：由北向南
+            </button>
+          </div>
+
+          <div class="row-left">
+            <label class="check-label" title="切换下一行时自动用中文语音播报连续格数口诀">
+              <input id="chkAutoTts" type="checkbox" checked />🔊 换行自动语音报数
+            </label>
+            <select id="selTtsRate" class="select-sm" style="width:auto;" aria-label="语音语速">
+              <option value="1.0">语速 1.0×</option>
+              <option value="1.2" selected>语速 1.2×</option>
+              <option value="1.45">语速 1.45×</option>
+            </select>
+            <select id="selAutoTimer" class="select-sm" style="width:auto;" aria-label="定时自动换行">
+              <option value="0" selected>⏱️ 自动巡航：关</option>
+              <option value="10">⏱️ 每 10 秒下一行</option>
+              <option value="15">⏱️ 每 15 秒下一行</option>
+              <option value="22">⏱️ 每 22 秒下一行</option>
+              <option value="30">⏱️ 每 30 秒下一行</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="autoTimerTrack" class="progress-track" style="margin-top:8px;display:none;height:4px;">
+          <div id="autoTimerFill" class="timer-fill" style="width:0%;"></div>
+        </div>
+
+        <!-- Active Row / Column Run-Length Chant Panel -->
+        <div class="chant-panel">
+          <div class="anchor-banner">
+            <div class="step-title">
+              <span id="curLineTitle" class="mono">第 1 / 19 行 · Y = 68</span>
+              <span id="curWalkBadge" class="dir-pill">➡️ 从西往东走 (X: 28 ➔ 45)</span>
+              <span id="curRowDoneTag" class="badge-sec" style="display:none;">✓ 本行已打卡</span>
+            </div>
+            <div class="row-left">
+              <span id="curPlazaAnchor" class="badge-sec mono">📐 起点距2F广场：西缘往西51格 · 广场内行+4</span>
+              <button id="btnNextDiff" class="btn btn-sm" style="display:none;">⏭️ 跳至下一改造行</button>
+            </div>
+          </div>
+
+          <!-- Numbered RLE Segment Pills -->
+          <div id="rleStrip" class="rle-strip" role="list" aria-label="当前行连续方块口诀"></div>
+
+          <!-- Plain-text Voice Chant & Quick Actions -->
+          <div class="voice-line">
+            <span id="plainChantText" class="mono" style="font-weight:600;">口诀加载中…</span>
+            <div class="row-left">
+              <button id="btnSpeakNow" class="btn btn-sm">🔊 朗读本行 (<span class="mono">R</span>)</button>
+              <button id="btnCopyChant" class="btn btn-sm">📋 复制口诀</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Zoomed Construction Grid + Zone Inspector -->
+        <div class="hud-stage-grid">
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div class="row" style="font-size:12px;">
+              <div class="row-left">
+                <label class="check-label">
+                  <input id="chkSpotlight" type="checkbox" checked />🎯 聚光灯遮罩（压暗非当前行防串行）
+                </label>
+                <label class="check-label">
+                  <input id="chkShowNumbers" type="checkbox" checked />🔢 显示层高与符号
+                </label>
+                <label class="check-label">
+                  <input id="chkShowDiffRing" type="checkbox" />✨ 描边v6山水差异格
+                </label>
+              </div>
+              <span id="canvasHoverInfo" class="mono" style="color:var(--muted);">点击网格任意行可直接跳转施工光标</span>
+            </div>
+
+            <div class="hud-canvas-box">
+              <canvas id="hudCanvas"></canvas>
+            </div>
+          </div>
+
+          <!-- Right Sub-Column: Progress & Zone Material List (Litematica Style) -->
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div class="card" style="padding:12px;background:var(--card-alt);">
+              <div class="row">
+                <h3>✅ 本区施工进度</h3>
+                <span id="progCountText" class="mono" style="font-size:12px;font-weight:700;color:var(--primary);">0 / 19 (0%)</span>
+              </div>
+              <div class="progress-track" style="margin-top:7px;">
+                <div id="progBarFill" class="progress-fill" style="width:0%;"></div>
+              </div>
+              <div class="row" style="margin-top:9px;gap:5px;">
+                <button id="btnToggleRowDone" class="btn btn-sm" style="flex:1;">✓ 标记本行完成</button>
+                <button id="btnResetZoneProg" class="btn btn-sm" title="清空当前分区已打勾记录">重置本区</button>
+              </div>
+              <div style="margin-top:10px;font-size:11.5px;color:var(--muted);line-height:1.55;">
+                <b>⌨️ 快捷键（主页面与置顶小窗均有效）：</b><br/>
+                • <span class="kbd">Space</span> / <span class="kbd">↓</span>：打卡本行并跳下一行<br/>
+                • <span class="kbd">↑</span>：返回上一行 · <span class="kbd">←</span>/<span class="kbd">→</span>：高亮单段<br/>
+                • <span class="kbd">R</span>：语音重播 · <span class="kbd">D</span>：切换蛇形方向<br/>
+                • 游戏内盲操：开启顶部媒体键后按键盘 <span class="kbd">⏭下一曲</span>
+              </div>
+            </div>
+
+            <div class="card" style="padding:12px;background:var(--card-alt);">
+              <h3>📦 本区工程量与桥坡清单</h3>
+              <div id="zoneMaterialList" class="stat-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Comprehensive Single-Screen Companion Guide & Desktop Click-Through Tool -->
+    <section id="desktopSolutions" class="card">
+      <div class="row">
+        <div>
+          <h2>🖥️ 单显示器玩《星布谷地》四大辅助施工方案对比（含真·鼠标穿透程序 &amp; 现成成熟工具参考）</h2>
+          <p class="sub">
+            借鉴《Minecraft》投影模组 <b>Litematica</b>（逐层切片+材料清单）、十字绣/拼豆神器 <b>Pattern Keeper</b>（蛇形逐行连续格报数）与画师置顶参考工具 <b>PureRef / OnTopReplica</b>，为你整理最顺手的单屏组合：
+          </p>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table class="cmp-table">
+          <thead>
+            <tr>
+              <th style="width:20%;">方案名称</th>
+              <th style="width:16%;">特点与适用场景</th>
+              <th style="width:32%;">核心优势</th>
+              <th style="width:32%;">使用方法 / 快捷操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>① 本页内置：浏览器置顶画中画 HUD + 媒体键盲操</b><br/><span class="badge" style="margin-top:4px;">零安装 · 即开即用</span></td>
+              <td>无需安装任何软件，Chrome / Edge 直接使用</td>
+              <td>置顶浮在无边框游戏角落；自动把当前行拆成<b>蛇形走位口诀</b>并语音播报；通过<b>系统媒体键（⏭下一曲）</b>可在游戏前台免切窗换行！</td>
+              <td>1. 游戏画面设为<b>无边框窗口化</b><br/>2. 点击本页 <b>「📌 弹出游戏置顶悬浮窗」</b><br/>3. 点击 <b>「🎧 开启键盘下一曲盲操」</b>，在游戏里按键盘/耳机 <span class="kbd">⏭</span> 换行听口诀</td>
+            </tr>
+            <tr>
+              <td><b>② 本仓库配套：Windows 真·鼠标穿透 + 俯视描图网格悬浮程序</b><br/><span class="badge-sec mono" style="margin-top:4px;">tools/hexia_overlay_hud.py</span></td>
+              <td>Windows 键鼠党终极神器（Python 标准库零依赖，免 <code>pip</code>）</td>
+              <td><b>100% 鼠标点击穿透</b>（左键挖地直接穿过悬浮窗点进游戏，绝不抢焦点）！支持游戏内<b>全局热键</b>换行报数，且独创<b>「俯视创物视角·半透明网格对位描图尺」</b>双模式！</td>
+              <td>双击运行仓库内 <code>tools/启动单屏悬浮HUD.bat</code>（自动请求管理员权限以兼容游戏前台热键），或终端执行：
+                <div class="code-cmd mono">python tools/hexia_overlay_hud.py</div>
+                热键：<span class="kbd">F8</span> 锁定鼠标穿透 · <span class="kbd">Alt+↓/↑</span> 换行+语音 · <span class="kbd">Alt+M</span> 切换「俯视描图网格尺」 · <span class="kbd">Alt+O</span> 调透明度
+              </td>
+            </tr>
+            <tr>
+              <td><b>③ 现成开源工具搭配：OnTopReplica</b><br/><span class="badge-sec" style="margin-top:4px;">免费开源 · 窗口裁剪穿透</span></td>
+              <td>想把网页任意区域变成<b>可鼠标穿透</b>的半透明贴图</td>
+              <td>经典的 Windows 窗口局部克隆置顶小工具：可框选浏览器里的 <code>26×20</code> 微距图或本页口诀框，开启 <b>Click-Through（点击穿透）</b> 与半透明叠在游戏角落。</td>
+              <td>打开本蓝图网页 ➔ 启动 OnTopReplica 选定浏览器窗口并裁剪微距网格区 ➔ 右键菜单开启 <b>Advanced → Click-through</b>（按热键随时解除穿透翻页）。</td>
+            </tr>
+            <tr>
+              <td><b>④ 现成参考图神器：PureRef 2.0 / PowerToys</b><br/><span class="badge-sec" style="margin-top:4px;">成熟软件 · 高清PNG穿透描图</span></td>
+              <td>喜欢直接把高清分区大图半透明贴在屏幕上比对</td>
+              <td><b>PureRef 2.0</b> 原生支持置顶覆盖与鼠标穿透；微软官方 <b>PowerToys</b> 支持 <span class="kbd">Win+Ctrl+T</span> 将任意小窗口强制置顶。</td>
+              <td>在主蓝图点击「📐 导出微距方块 PNG」拖入 PureRef ➔ 调低窗口透明度 ➔ 按 <span class="kbd">Ctrl+Y</span> 置顶 + <span class="kbd">Ctrl+T</span> 开启鼠标穿透（回 PureRef 任务栏图标可解锁）。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Sticky Single-Hand / Mobile / Quick Step Bottom Bar -->
+  <div class="bottom-deck" role="region" aria-label="快捷施工步进控制栏">
+    <div class="bottom-deck-inner">
+      <div class="row-left">
+        <span id="deckZoneShort" style="font-weight:700;font-size:13px;">U4 新月湖</span>
+        <span id="deckLineInfo" class="badge-sec mono">第 1/19 行 · Y=68</span>
+      </div>
+
+      <div class="deck-main-btns">
+        <button id="btnPrevLine" class="btn btn-lg" title="返回上一行 (快捷键 ↑)">⏮ 上一行 (<span class="mono">↑</span>)</button>
+        <button id="btnDoneNextLine" class="btn btn-primary deck-next-btn" title="标记当前行完成并推进到下一行 (快捷键 Space 或 ↓)">
+          ✅ 完成本行 · 下一行 (Space)
+        </button>
+        <button id="btnJustNextLine" class="btn btn-lg" title="不打卡仅下移一行">下一行 ⏭</button>
+      </div>
+
+      <div class="row-left">
+        <button id="btnDeckSpeak" class="btn">🔊 报数</button>
+        <button id="btnDeckPip" class="btn btn-accent">📌 置顶小窗</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./blueprint-data.js"></script>
+  <script>
+    (function () {
+      /* ================= 1. Theme & Blueprint Grid Decoding ================= */
+      const savedTheme = localStorage.getItem('hexia_theme');
+      if (savedTheme) document.documentElement.setAttribute('data-theme', savedTheme);
+      else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+
+      function decodeGrid(rle) {
+        const arr = new Uint8Array(MAP_W * MAP_H);
+        const parts = rle.split(',');
+        let idx = 0;
+        for (let i = 0; i < parts.length; i++) {
+          const [c, v] = parts[i].split(':');
+          const cnt = parseInt(c, 10), val = parseInt(v, 10);
+          for (let k = 0; k < cnt && idx < arr.length; k++) arr[idx++] = val;
+        }
+        return arr;
+      }
+
+      const baseZones = decodeGrid(BASE_ZONES_RLE);
+      const EDITIONS = {
+        v5: {
+          elev: decodeGrid(BUNDLE.elevRLE),
+          water: decodeGrid(BUNDLE.waterRLE),
+          road: decodeGrid(BUNDLE.roadRLE),
+          label: 'v5.0 省力版'
+        },
+        v6: {
+          elev: decodeGrid(V6_GRID_DATA.elevRLE),
+          water: decodeGrid(V6_GRID_DATA.waterRLE),
+          road: decodeGrid(V6_GRID_DATA.roadRLE),
+          label: 'v6.0 山水版'
+        }
+      };
+
+      const diffMask = new Uint8Array(MAP_W * MAP_H);
+      for (let i = 0; i < MAP_W * MAP_H; i++) {
+        if (EDITIONS.v6.elev[i] !== EDITIONS.v5.elev[i] || EDITIONS.v6.water[i] !== EDITIONS.v5.water[i]) {
+          diffMask[i] = 1;
+        }
+      }
+
+      const LAYER_COLORS = ['#b1e291','#A3D070','#93c956','#79c440','#5cb837','#4ca42a','#3e941d','#298c19','#1b7511','#0e640d'];
+      const ROAD_COLORS = { 1:'#f59e0b', 2:'#64748b', 3:'#f472b6', 4:'#b45309', 5:'#dc2626', 6:'#c084fc', 7:'#d97706' };
+      const ROAD_SHORT = { 1:'星石路', 2:'石板路', 3:'花径路', 4:'木纹路', 5:'红砖路', 6:'音符路', 7:'沙土路' };
+      const KIND_COLORS = {
+        landmark:  { fill: '#cbd5e1', sym: '标', fg: '#0f172a' },
+        myhouse:   { fill: '#ec4899', sym: '屋', fg: '#ffffff' },
+        museum:    { fill: '#0ea5e9', sym: '馆', fg: '#ffffff' },
+        shop:      { fill: '#ea580c', sym: '店', fg: '#ffffff' },
+        farm:      { fill: '#fde047', sym: '田', fg: '#0f172a' },
+        neighbor:  { fill: '#8b5cf6', sym: '屋', fg: '#ffffff' },
+        market:    { fill: '#ea580c', sym: '市', fg: '#ffffff' },
+        solarpunk: { fill: '#10b981', sym: '光', fg: '#ffffff' },
+        lounge:    { fill: '#d97706', sym: '憩', fg: '#ffffff' },
+        grove:     { fill: '#65a30d', sym: '林', fg: '#ffffff' }
+      };
+
+      function plazaOffset(x, y) {
+        const rx = Math.round(x), ry = Math.round(y);
+        const dxStr = rx < PLAZA_X0 ? `西缘往西${PLAZA_X0 - rx}格` : (rx > PLAZA_X1 ? `东缘往东${rx - PLAZA_X1}格` : `广场内列+${rx - PLAZA_X0}`);
+        const dyStr = ry < PLAZA_Y0 ? `北缘往北${PLAZA_Y0 - ry}格` : (ry > PLAZA_Y1 ? `南缘往南${ry - PLAZA_Y1}格` : `广场内行+${ry - PLAZA_Y0}`);
+        return `${dxStr} · ${dyStr}`;
+      }
+
+      function chunkOf(x, y) {
+        const cx = Math.floor((x - CHUNK_OX) / CHUNK_SIZE);
+        const cy = Math.floor((y - CHUNK_OY) / CHUNK_SIZE);
+        return String.fromCharCode(65 + Math.max(0, Math.min(25, cy))) + (cx + 1);
+      }
+
+      const cellObjMap = new Map();
+      BUNDLE.buildings.forEach(b => {
+        const x0 = Math.round(b.x), y0 = Math.round(b.y);
+        for (let yy = y0; yy < y0 + b.h; yy++)
+          for (let xx = x0; xx < x0 + b.w; xx++)
+            cellObjMap.set(`${xx},${yy}`, { type: b.kind, id: b.id, label: b.short, name: b.name });
+      });
+      BUNDLE.decorBlocks.forEach(d => {
+        if (d.eco === 'fish') return;
+        for (let yy = d.y; yy < d.y + d.h; yy++)
+          for (let xx = d.x; xx < d.x + d.w; xx++)
+            if (!cellObjMap.has(`${xx},${yy}`))
+              cellObjMap.set(`${xx},${yy}`, { type: 'decor', id: d.id, tag: d.tag, color: d.color, eco: d.eco });
+      });
+      BUNDLE.bridges.forEach(br => {
+        for (let yy = br.y; yy < br.y + br.h; yy++)
+          for (let xx = br.x; xx < br.x + br.w; xx++)
+            cellObjMap.set(`${xx},${yy}`, { type: br.arch ? 'arch' : 'bridge', id: br.id, tag: br.id, layer: br.layer, style: br.type });
+      });
+      BUNDLE.ramps.forEach(rp => {
+        for (let yy = rp.y; yy < rp.y + rp.h; yy++)
+          for (let xx = rp.x; xx < rp.x + rp.w; xx++)
+            cellObjMap.set(`${xx},${yy}`, { type: 'ramp', id: rp.id, tag: rp.id, fromL: rp.fromL, toL: rp.toL, style: rp.type });
+      });
+
+      /* ================= 2. Curated Construction Work Zones ================= */
+      const SCENIC_BOXES = {
+        U1: [71, 15, 106, 53],
+        U2: [20, 14, 46, 45],
+        U3: [18, 46, 41, 67],
+        U4: [28, 68, 45, 86],
+        U5: [45, 71, 67, 93],
+        U6: [117, 17, 146, 43],
+        U7: [114, 55, 146, 93],
+        U8: [71, 92, 106, 121]
+      };
+
+      const ZONE_CATALOG = {
+        scenic: V6_UPGRADES.map(u => {
+          const [x0, y0, x1, y1] = SCENIC_BOXES[u.id] || [u.x - 10, u.y - 9, u.x + 10, u.y + 9];
+          return {
+            key: `scenic:${u.id}`,
+            cat: 'scenic',
+            short: `${u.id} ${u.short.replace(/^[①-⑧]/, '')}`,
+            title: `${u.id} · ${u.name}`,
+            tip: u.tip,
+            x0, y0, x1, y1
+          };
+        }),
+        yards: BUNDLE.buildings.map(b => {
+          const [yx, yy, yw, yh] = b.yard;
+          return {
+            key: `yard:${b.id}`,
+            cat: 'yards',
+            short: b.short,
+            title: b.name,
+            tip: b.sep + ' — ' + b.decor,
+            x0: Math.max(0, yx),
+            y0: Math.max(0, yy),
+            x1: Math.min(MAP_W - 1, yx + yw - 1),
+            y1: Math.min(MAP_H - 1, yy + yh - 1)
+          };
+        }),
+        chunks: []
+      };
+
+      // Populate active 16x16 chunks that contain buildable land (z === 2)
+      for (let cy = 0; cy <= 11; cy++) {
+        for (let cx = 0; cx <= 11; cx++) {
+          const x0 = Math.max(0, CHUNK_OX + cx * CHUNK_SIZE);
+          const y0 = Math.max(0, CHUNK_OY + cy * CHUNK_SIZE);
+          const x1 = Math.min(MAP_W - 1, CHUNK_OX + (cx + 1) * CHUNK_SIZE - 1);
+          const y1 = Math.min(MAP_H - 1, CHUNK_OY + (cy + 1) * CHUNK_SIZE - 1);
+          if (x1 < x0 || y1 < y0) continue;
+          let landCnt = 0;
+          for (let yy = y0; yy <= y1; yy++) {
+            for (let xx = x0; xx <= x1; xx++) {
+              if (baseZones[yy * MAP_W + xx] === 2) landCnt++;
+            }
+          }
+          if (landCnt >= 20) {
+            const cid = String.fromCharCode(65 + cy) + (cx + 1);
+            ZONE_CATALOG.chunks.push({
+              key: `chunk:${cid}`,
+              cat: 'chunks',
+              short: `区块 ${cid} (${landCnt}格陆地)`,
+              title: `16×16 标准区块 ${cid}`,
+              tip: `区块范围 X:${x0}..${x1}, Y:${y0}..${y1} · 距2F广场中心 [${plazaOffset(Math.round((x0+x1)/2), Math.round((y0+y1)/2))}]`,
+              x0, y0, x1, y1
+            });
+          }
+        }
+      }
+
+      /* ================= 3. HUD State & Progress Persistence ================= */
+      const STORAGE_KEY = 'hexia_hud_progress_v1';
+      let savedProgress = {};
+      try {
+        savedProgress = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
+      } catch (_) { savedProgress = {}; }
+
+      function saveProgress() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(savedProgress)); } catch (_) {}
+        updateTotalSavedBadge();
+      }
+
+      let state = {
+        edition: 'v6',
+        phase: 'all',        // all | elev | water | road | diff
+        activeCat: 'scenic',
+        zoneKey: 'scenic:U4',
+        zoneTitle: '',
+        zoneShort: '',
+        zoneTip: '',
+        x0: 28, y0: 68, x1: 45, y1: 86,
+        walkMode: 'snake',   // snake | we | ew | ns | vsnake
+        reverseOrder: false, // false: N->S (or W->E for col), true: S->N (or E->W)
+        stepIdx: 0,          // 0 .. totalSteps-1
+        selectedSegIdx: -1,  // highlighted RLE pill index
+        spotlight: true,
+        showNumbers: true,
+        showDiffRing: false,
+        miniDragMode: true,
+        mediaKeyActive: false,
+        autoTimerSec: 0
+      };
+
+      function isVerticalWalk() {
+        return state.walkMode === 'ns' || state.walkMode === 'vsnake';
+      }
+
+      function totalSteps() {
+        return isVerticalWalk() ? (state.x1 - state.x0 + 1) : (state.y1 - state.y0 + 1);
+      }
+
+      function lineCoordForStep(step) {
+        const tot = totalSteps();
+        const s = Math.max(0, Math.min(tot - 1, step));
+        if (isVerticalWalk()) {
+          return state.reverseOrder ? (state.x1 - s) : (state.x0 + s);
+        }
+        return state.reverseOrder ? (state.y1 - s) : (state.y0 + s);
+      }
+
+      function stepForLineCoord(coord) {
+        if (isVerticalWalk()) {
+          const c = Math.max(state.x0, Math.min(state.x1, coord));
+          return state.reverseOrder ? (state.x1 - c) : (c - state.x0);
+        }
+        const c = Math.max(state.y0, Math.min(state.y1, coord));
+        return state.reverseOrder ? (state.y1 - c) : (c - state.y0);
+      }
+
+      function progressBucketKey() {
+        return `${state.zoneKey}|${isVerticalWalk() ? 'col' : 'row'}`;
+      }
+
+      function getDoneSet() {
+        const arr = savedProgress[progressBucketKey()] || [];
+        return new Set(arr);
+      }
+
+      function setLineDone(coord, isDone) {
+        const key = progressBucketKey();
+        const set = getDoneSet();
+        if (isDone) set.add(coord);
+        else set.delete(coord);
+        savedProgress[key] = Array.from(set);
+        saveProgress();
+      }
+
+      function updateTotalSavedBadge() {
+        let total = 0;
+        Object.values(savedProgress).forEach(arr => { if (Array.isArray(arr)) total += arr.length; });
+        document.getElementById('totalSavedBadge').textContent = `已打卡 ${total} 行`;
+      }
+
+      /* ================= 4. Cell Classification & Run-Length Chant Engine ================= */
+      function classifyCell(gx, gy) {
+        const idx = gy * MAP_W + gx;
+        const z = baseZones[idx];
+        const ed = EDITIONS[state.edition];
+        const lv = ed.elev[idx];
+        const wt = ed.water[idx];
+        const rd = ed.road[idx];
+        const obj = cellObjMap.get(`${gx},${gy}`);
+        const isPlaza = gx >= PLAZA_X0 && gx <= PLAZA_X1 && gy >= PLAZA_Y0 && gy <= PLAZA_Y1;
+
+        if (z === 0) {
+          return { key: 'ocean', label: '原生海洋', voice: '海洋', sym: '海', bg: '#38bdf8', fg: '#0f172a', muted: true };
+        }
+        if (z === 1) {
+          return { key: 'beach', label: '1F原生沙滩', voice: '沙滩', sym: '滩', bg: '#fbcfe8', fg: '#831843', muted: true };
+        }
+        if (z === 4) {
+          return { key: 'reef', label: '原生礁岸', voice: '礁岸', sym: '礁', bg: '#c4b5fd', fg: '#2e1065', muted: true };
+        }
+        if (isPlaza) {
+          return { key: 'plaza2f', label: '2F露卡树广场', voice: '广场基准', sym: '广', bg: '#94a3b8', fg: '#0f172a', muted: true };
+        }
+
+        // Phase 1: Elevation only
+        if (state.phase === 'elev') {
+          if (obj && obj.type === 'ramp') {
+            return {
+              key: `ramp:${obj.id}`,
+              label: `坡道位 ${obj.id}(${obj.fromL}→${obj.toL}F)`,
+              voice: `${obj.fromL}至${obj.toL}层坡道位`,
+              sym: '坡',
+              bg: '#fed7aa',
+              fg: '#7c2d12',
+              muted: false
+            };
+          }
+          const tag = lv === 2 ? '2F齐平层' : (lv === 1 ? '1F平地/下沉' : `${lv}F山体台地`);
+          return {
+            key: `elev:${lv}`,
+            label: tag,
+            voice: `${lv}层土台`,
+            sym: String(lv),
+            bg: LAYER_COLORS[Math.max(0, Math.min(9, lv - 1))],
+            fg: lv >= 6 ? '#ffffff' : '#0f172a',
+            muted: false
+          };
+        }
+
+        // Phase 2: Water & Waterfall only
+        if (state.phase === 'water') {
+          if (wt === 3) return { key: `wt3:${lv}`, label: `${lv}F刷鱼深水`, voice: `${lv}层刷鱼水`, sym: '鱼', bg: '#0284c7', fg: '#ffffff', muted: false };
+          if (wt === 2) return { key: `wt2:${lv}`, label: `${lv}F叠瀑口▼`, voice: `${lv}层瀑布口`, sym: '▼', bg: '#06b6d4', fg: '#ffffff', muted: false };
+          if (wt === 1) return { key: `wt1:${lv}`, label: `${lv}F水渠~`, voice: `${lv}层水渠`, sym: '~', bg: '#3b82f6', fg: '#ffffff', muted: false };
+          return {
+            key: `bank:${lv}`,
+            label: `${lv}F留岸(勿挖)`,
+            voice: `${lv}层留岸`,
+            sym: String(lv),
+            bg: LAYER_COLORS[Math.max(0, Math.min(9, lv - 1))],
+            fg: lv >= 6 ? '#ffffff' : '#1e293b',
+            muted: true
+          };
+        }
+
+        // Phase 3: Road, Bridge & Ramp only
+        if (state.phase === 'road') {
+          if (obj && obj.type === 'arch') {
+            return { key: `arch:${obj.id}`, label: `3F拱桥 ${obj.id}`, voice: `3层拱桥${obj.id}`, sym: '拱', bg: '#f43f5e', fg: '#ffffff', muted: false };
+          }
+          if (obj && obj.type === 'bridge') {
+            return { key: `br:${obj.id}`, label: `${obj.layer}F桥 ${obj.id}`, voice: `${obj.layer}层桥`, sym: '桥', bg: '#fef08a', fg: '#713f12', muted: false };
+          }
+          if (obj && obj.type === 'ramp') {
+            return { key: `rp:${obj.id}`, label: `坡道 ${obj.id}(${obj.fromL}→${obj.toL}F)`, voice: `坡道${obj.fromL}上${obj.toL}层`, sym: '坡', bg: '#fed7aa', fg: '#7c2d12', muted: false };
+          }
+          if (rd > 0) {
+            return { key: `rd:${rd}`, label: `${lv}F ${ROAD_SHORT[rd]}`, voice: ROAD_SHORT[rd], sym: ROAD_SHORT[rd][0], bg: ROAD_COLORS[rd], fg: '#ffffff', muted: false };
+          }
+          return { key: 'noroad', label: '不铺路(留草)', voice: '留空', sym: '·', bg: '#334155', fg: '#94a3b8', muted: true };
+        }
+
+        // Phase 4: v5 -> v6 Diff only
+        if (state.phase === 'diff') {
+          const lv5 = EDITIONS.v5.elev[idx], wt5 = EDITIONS.v5.water[idx];
+          const lv6 = EDITIONS.v6.elev[idx], wt6 = EDITIONS.v6.water[idx];
+          if (lv5 === lv6 && wt5 === wt6) {
+            return { key: 'same', label: '原样不动', voice: '不动', sym: '·', bg: '#1e293b', fg: '#64748b', muted: true };
+          }
+          if (wt6 !== wt5) {
+            if (wt6 === 2) return { key: `d_wf:${lv6}`, label: `改${lv6}F叠瀑▼`, voice: `改${lv6}层瀑布`, sym: '▼', bg: '#06b6d4', fg: '#ffffff', muted: false };
+            if (wt6 > 0) return { key: `d_w:${lv6}`, label: `改挖${lv6}F水`, voice: `挖${lv6}层水`, sym: '~', bg: '#2563eb', fg: '#ffffff', muted: false };
+            return { key: `d_fill:${lv6}`, label: `填水改${lv6}F岸`, voice: `填水留${lv6}层岸`, sym: String(lv6), bg: '#84cc16', fg: '#0f172a', muted: false };
+          }
+          const act = lv6 > lv5 ? `垫高至${lv6}F` : `削低至${lv6}F`;
+          return {
+            key: `d_lv:${lv6}:${lv6 > lv5 ? 'u' : 'd'}`,
+            label: `${act}(原${lv5}F)`,
+            voice: act,
+            sym: String(lv6),
+            bg: lv6 > lv5 ? '#f59e0b' : '#fb7185',
+            fg: '#0f172a',
+            muted: false
+          };
+        }
+
+        // Default Phase 'all': Full Construction Synthesis
+        if (obj) {
+          if (obj.type === 'arch') {
+            return { key: `arch:${obj.id}`, label: `3F拱桥门(${obj.id})`, voice: `3层拱桥${obj.id}`, sym: '拱', bg: '#f43f5e', fg: '#ffffff', muted: false };
+          }
+          if (obj.type === 'bridge') {
+            return { key: `br:${obj.id}`, label: `${obj.layer}F桥(${obj.id})`, voice: `${obj.layer}层桥`, sym: '桥', bg: '#fef08a', fg: '#713f12', muted: false };
+          }
+          if (obj.type === 'ramp') {
+            return { key: `rp:${obj.id}`, label: `坡${obj.id}(${obj.fromL}→${obj.toL}F)`, voice: `${obj.fromL}上${obj.toL}层坡`, sym: '坡', bg: '#fed7aa', fg: '#7c2d12', muted: false };
+          }
+          if (obj.type !== 'decor') {
+            const st = KIND_COLORS[obj.type] || KIND_COLORS.neighbor;
+            return { key: `bld:${obj.id}`, label: `${lv}F ${obj.label}`, voice: `${lv}层${obj.label.replace(/\(.*?\)/g,'')}`, sym: st.sym, bg: st.fill, fg: st.fg, muted: false };
+          }
+        }
+        if (wt > 0) {
+          if (wt === 3) return { key: `wt3:${lv}`, label: `${lv}F刷鱼水`, voice: `${lv}层刷鱼水`, sym: '鱼', bg: '#0284c7', fg: '#ffffff', muted: false };
+          if (wt === 2) return { key: `wt2:${lv}`, label: `${lv}F叠瀑▼`, voice: `${lv}层瀑布`, sym: '▼', bg: '#06b6d4', fg: '#ffffff', muted: false };
+          return { key: `wt1:${lv}`, label: `${lv}F水渠`, voice: `${lv}层水渠`, sym: '~', bg: '#3b82f6', fg: '#ffffff', muted: false };
+        }
+        if (rd > 0) {
+          return { key: `rd:${lv}:${rd}`, label: `${lv}F${ROAD_SHORT[rd]}`, voice: `${lv}层${ROAD_SHORT[rd]}`, sym: String(lv), bg: ROAD_COLORS[rd], fg: '#ffffff', muted: false };
+        }
+        if (obj && obj.type === 'decor') {
+          if (obj.eco === 'flower' && ((gx + gy) % 2 === 1)) {
+            return { key: `flw_gap:${lv}`, label: `${lv}F育花留空`, voice: `${lv}层留空草`, sym: '空', bg: LAYER_COLORS[Math.max(0, Math.min(9, lv - 1))], fg: '#831843', muted: false };
+          }
+          const sym = obj.eco === 'ore' ? '矿' : (obj.eco === 'flower' ? '花' : (obj.eco === 'bug' ? '虫' : obj.tag[0]));
+          return { key: `dec:${lv}:${obj.tag}`, label: `${lv}F${obj.tag}`, voice: `${lv}层${obj.tag}`, sym, bg: obj.color, fg: '#0f172a', muted: false };
+        }
+        return {
+          key: `grass:${lv}`,
+          label: `${lv}F草地`,
+          voice: `${lv}层草`,
+          sym: String(lv),
+          bg: LAYER_COLORS[Math.max(0, Math.min(9, lv - 1))],
+          fg: lv >= 6 ? '#ffffff' : '#0f172a',
+          muted: false
+        };
+      }
+
+      function computeActiveScan() {
+        const vert = isVerticalWalk();
+        const lineCoord = lineCoordForStep(state.stepIdx);
+        let forward = true; // W->E for row, N->S for col
+        if (state.walkMode === 'we' || state.walkMode === 'ns') forward = true;
+        else if (state.walkMode === 'ew') forward = false;
+        else if (state.walkMode === 'snake' || state.walkMode === 'vsnake') {
+          forward = (state.stepIdx % 2 === 0);
+        }
+
+        const cells = [];
+        if (!vert) {
+          const startX = forward ? state.x0 : state.x1;
+          const endX = forward ? state.x1 : state.x0;
+          const dx = forward ? 1 : -1;
+          for (let x = startX; forward ? (x <= endX) : (x >= endX); x += dx) {
+            cells.push({ x, y: lineCoord, token: classifyCell(x, lineCoord) });
+          }
+        } else {
+          const startY = forward ? state.y0 : state.y1;
+          const endY = forward ? state.y1 : state.y0;
+          const dy = forward ? 1 : -1;
+          for (let y = startY; forward ? (y <= endY) : (y >= endY); y += dy) {
+            cells.push({ x: lineCoord, y, token: classifyCell(lineCoord, y) });
+          }
+        }
+
+        const segments = [];
+        for (let i = 0; i < cells.length; i++) {
+          const c = cells[i];
+          const prev = segments[segments.length - 1];
+          if (prev && prev.token.key === c.token.key) {
+            prev.count++;
+            prev.endX = c.x;
+            prev.endY = c.y;
+            prev.cells.push({ x: c.x, y: c.y });
+          } else {
+            segments.push({
+              idx: segments.length,
+              token: c.token,
+              count: 1,
+              startX: c.x,
+              startY: c.y,
+              endX: c.x,
+              endY: c.y,
+              cells: [{ x: c.x, y: c.y }]
+            });
+          }
+        }
+
+        const dirWord = !vert
+          ? (forward ? '从西往东' : '折返从东往西')
+          : (forward ? '从北往南' : '折返从南往北');
+        const dirArrow = !vert ? (forward ? '➡️' : '⬅️') : (forward ? '⬇️' : '⬆️');
+        const firstCell = cells[0] || { x: state.x0, y: state.y0 };
+        const lastCell = cells[cells.length - 1] || firstCell;
+
+        const lineLabel = !vert
+          ? `第 ${state.stepIdx + 1} / ${totalSteps()} 行 · Y=${lineCoord}`
+          : `第 ${state.stepIdx + 1} / ${totalSteps()} 列 · X=${lineCoord}`;
+
+        const voiceParts = segments.map(s => `${s.token.voice}${s.count}格`);
+        const voiceText = `${!vert ? `第${state.stepIdx + 1}行` : `第${state.stepIdx + 1}列`}，${dirWord}：${voiceParts.join('，')}`;
+
+        return {
+          vert,
+          lineCoord,
+          forward,
+          dirWord,
+          dirArrow,
+          firstCell,
+          lastCell,
+          lineLabel,
+          cells,
+          segments,
+          voiceText
+        };
+      }
+
+      /* ================= 5. Speech Synthesis (TTS) & MediaSession Blind Control ================= */
+      function speakCurrentLine(force = false) {
+        if (!('speechSynthesis' in window)) return;
+        if (!force && !document.getElementById('chkAutoTts').checked) return;
+        const scan = computeActiveScan();
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(scan.voiceText);
+        utter.lang = 'zh-CN';
+        utter.rate = parseFloat(document.getElementById('selTtsRate').value || '1.2');
+        window.speechSynthesis.speak(utter);
+      }
+
+      // Generate a tiny 0.5-second silent PCM WAV data URL so Chrome/Edge grants MediaSession hardware key control
+      let silentAudio = null;
+      function createSilentWavUrl() {
+        const sampleRate = 8000, numSamples = 4000;
+        const buffer = new ArrayBuffer(44 + numSamples * 2);
+        const view = new DataView(buffer);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + numSamples * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, numSamples * 2, true);
+        return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+      }
+
+      function updateMediaSessionMetadata(scan) {
+        if (!state.mediaKeyActive || !('mediaSession' in navigator)) return;
+        try {
+          const summary = scan.segments.map(s => `${s.token.label}×${s.count}`).join(' → ');
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: `${scan.lineLabel} (${scan.dirArrow})`,
+            artist: summary.slice(0, 110),
+            album: `星布谷地施工HUD · ${state.zoneShort}`
+          });
+        } catch (_) {}
+      }
+
+      async function toggleMediaKeyBlindControl() {
+        const btn = document.getElementById('btnMediaKey');
+        if (state.mediaKeyActive) {
+          state.mediaKeyActive = false;
+          if (silentAudio) { silentAudio.pause(); }
+          btn.classList.remove('active');
+          btn.textContent = '🎧 开启键盘「下一曲⏭」游戏内盲操';
+          return;
+        }
+        try {
+          if (!silentAudio) {
+            silentAudio = new Audio(createSilentWavUrl());
+            silentAudio.loop = true;
+            silentAudio.volume = 0.01;
+          }
+          await silentAudio.play();
+          state.mediaKeyActive = true;
+          btn.classList.add('active');
+          btn.textContent = '🎧 媒体键盲操已激活 (游戏内按 ⏭下一曲 换行)';
+          if ('mediaSession' in navigator) {
+            navigator.mediaSession.setActionHandler('nexttrack', () => stepLine(1, true, true));
+            navigator.mediaSession.setActionHandler('previoustrack', () => stepLine(-1, false, true));
+            navigator.mediaSession.setActionHandler('play', () => { silentAudio.play(); speakCurrentLine(true); });
+            navigator.mediaSession.setActionHandler('pause', () => { speakCurrentLine(true); silentAudio.play(); });
+          }
+          updateMediaSessionMetadata(computeActiveScan());
+        } catch (err) {
+          alert('浏览器需要一次页面点击交互才能激活音频媒体会话，请再点一次即可。');
+        }
+      }
+
+      /* ================= 6. Auto-Advance Cruise Timer ================= */
+      let autoTimerHandle = null;
+      let autoTimerStartMs = 0;
+      function configureAutoTimer(sec) {
+        state.autoTimerSec = sec;
+        if (autoTimerHandle) { clearInterval(autoTimerHandle); autoTimerHandle = null; }
+        const track = document.getElementById('autoTimerTrack');
+        const fill = document.getElementById('autoTimerFill');
+        if (sec <= 0) {
+          track.style.display = 'none';
+          fill.style.width = '0%';
+          return;
+        }
+        track.style.display = 'block';
+        autoTimerStartMs = Date.now();
+        autoTimerHandle = setInterval(() => {
+          const elapsed = (Date.now() - autoTimerStartMs) / 1000;
+          const pct = Math.min(100, (elapsed / sec) * 100);
+          fill.style.width = pct.toFixed(1) + '%';
+          if (elapsed >= sec) {
+            autoTimerStartMs = Date.now();
+            stepLine(1, true, true);
+          }
+        }, 150);
+      }
+
+      /* ================= 7. Canvas Renderers (Minimap, Main HUD, PiP HUD, Video PiP) ================= */
+      const miniCanvas = document.getElementById('miniCanvas');
+      const miniCtx = miniCanvas.getContext('2d');
+      const hudCanvas = document.getElementById('hudCanvas');
+      const hudCtx = hudCanvas.getContext('2d');
+
+      function drawMinimap() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = miniCanvas.getBoundingClientRect();
+        const cssW = Math.max(240, rect.width || 310);
+        const cssH = cssW * (MAP_H / MAP_W);
+        miniCanvas.width = Math.round(cssW * dpr);
+        miniCanvas.height = Math.round(cssH * dpr);
+        miniCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const cw = cssW / MAP_W, ch = cssH / MAP_H;
+        const ed = EDITIONS[state.edition];
+        miniCtx.fillStyle = '#0284c7';
+        miniCtx.fillRect(0, 0, cssW, cssH);
+
+        for (let y = 0; y < MAP_H; y++) {
+          for (let x = 0; x < MAP_W; x++) {
+            const idx = y * MAP_W + x;
+            const z = baseZones[idx];
+            if (z === 0) continue;
+            if (z === 1) miniCtx.fillStyle = '#fbcfe8';
+            else if (z === 4) miniCtx.fillStyle = '#c4b5fd';
+            else if (ed.water[idx] > 0) miniCtx.fillStyle = '#2563eb';
+            else if (ed.road[idx] > 0) miniCtx.fillStyle = ROAD_COLORS[ed.road[idx]];
+            else miniCtx.fillStyle = LAYER_COLORS[Math.max(0, Math.min(9, ed.elev[idx] - 1))];
+            miniCtx.fillRect(x * cw, y * ch, cw + 0.35, ch + 0.35);
+          }
+        }
+
+        // 2F Plaza Landmark Box
+        miniCtx.strokeStyle = '#14b8a6';
+        miniCtx.lineWidth = 1.6;
+        miniCtx.strokeRect(PLAZA_X0 * cw, PLAZA_Y0 * ch, (PLAZA_X1 - PLAZA_X0 + 1) * cw, (PLAZA_Y1 - PLAZA_Y0 + 1) * ch);
+
+        // Active Work Zone Box
+        const zx = state.x0 * cw, zy = state.y0 * ch;
+        const zw = (state.x1 - state.x0 + 1) * cw, zh = (state.y1 - state.y0 + 1) * ch;
+        miniCtx.fillStyle = 'rgba(234, 88, 12, 0.20)';
+        miniCtx.fillRect(zx, zy, zw, zh);
+        miniCtx.strokeStyle = '#fb923c';
+        miniCtx.lineWidth = 2.2;
+        miniCtx.strokeRect(zx, zy, zw, zh);
+
+        // Active scan line on minimap
+        const scan = computeActiveScan();
+        miniCtx.strokeStyle = '#fde047';
+        miniCtx.lineWidth = 1.8;
+        miniCtx.beginPath();
+        if (!scan.vert) {
+          const ly = (scan.lineCoord + 0.5) * ch;
+          miniCtx.moveTo(zx, ly); miniCtx.lineTo(zx + zw, ly);
+        } else {
+          const lx = (scan.lineCoord + 0.5) * cw;
+          miniCtx.moveTo(lx, zy); miniCtx.lineTo(lx, zy + zh);
+        }
+        miniCtx.stroke();
+      }
+
+      // Shared Zoomed Work-Zone Grid Renderer (renders onto Main HUD Canvas, DocPiP Canvas, or VideoPiP Sub-Rect)
+      function renderWorkGrid(ctx, cssW, viewBoxOverride, scan, opts = {}) {
+        const x0 = viewBoxOverride ? viewBoxOverride.x0 : state.x0;
+        const x1 = viewBoxOverride ? viewBoxOverride.x1 : state.x1;
+        const y0 = viewBoxOverride ? viewBoxOverride.y0 : state.y0;
+        const y1 = viewBoxOverride ? viewBoxOverride.y1 : state.y1;
+        const cols = x1 - x0 + 1;
+        const rows = y1 - y0 + 1;
+        const padL = opts.padL ?? 28;
+        const padT = opts.padT ?? 22;
+        const padR = opts.padR ?? 10;
+        const padB = opts.padB ?? 10;
+        const cellPx = Math.max(12, Math.min(opts.maxCell ?? 34, (cssW - padL - padR) / cols));
+        const usedW = padL + cols * cellPx + padR;
+        const usedH = padT + rows * cellPx + padB;
+
+        if (!opts.skipResize) {
+          const dpr = opts.dpr || window.devicePixelRatio || 1;
+          ctx.canvas.width = Math.round(cssW * dpr);
+          ctx.canvas.height = Math.round(usedH * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        const ox = (opts.offsetX || 0) + Math.max(0, (cssW - usedW) / 2);
+        const oy = (opts.offsetY || 0);
+
+        ctx.fillStyle = '#090e1a';
+        ctx.fillRect(opts.offsetX || 0, oy, cssW, usedH);
+
+        const doneSet = getDoneSet();
+        const ed = EDITIONS[state.edition];
+        const selSeg = state.selectedSegIdx >= 0 ? scan.segments[state.selectedSegIdx] : null;
+        const selCells = new Set(selSeg ? selSeg.cells.map(c => `${c.x},${c.y}`) : []);
+
+        // Axis Rulers
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 10px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const colStep = cellPx < 18 ? 2 : 1;
+        for (let c = 0; c < cols; c += colStep) {
+          const gx = x0 + c;
+          ctx.fillStyle = (scan.vert && gx === scan.lineCoord) ? '#fde047' : '#94a3b8';
+          ctx.fillText(String(gx), ox + padL + (c + 0.5) * cellPx, oy + padT * 0.5);
+        }
+        const rowStep = cellPx < 16 ? 2 : 1;
+        for (let r = 0; r < rows; r += rowStep) {
+          const gy = y0 + r;
+          ctx.fillStyle = (!scan.vert && gy === scan.lineCoord) ? '#fde047' : '#94a3b8';
+          ctx.fillText(String(gy), ox + padL * 0.48, oy + padT + (r + 0.5) * cellPx);
+        }
+
+        // Cells
+        for (let r = 0; r < rows; r++) {
+          const gy = y0 + r;
+          for (let c = 0; c < cols; c++) {
+            const gx = x0 + c;
+            const px = ox + padL + c * cellPx;
+            const py = oy + padT + r * cellPx;
+            const idx = gy * MAP_W + gx;
+            const tok = classifyCell(gx, gy);
+
+            ctx.fillStyle = tok.bg;
+            ctx.fillRect(px, py, cellPx, cellPx);
+
+            // Subtle relief shading on grass elevation drops
+            if (baseZones[idx] === 2 && state.phase !== 'road' && state.phase !== 'diff') {
+              const lv = ed.elev[idx];
+              if (gy + 1 < MAP_H && baseZones[(gy + 1) * MAP_W + gx] === 2 && ed.elev[(gy + 1) * MAP_W + gx] < lv) {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+                ctx.fillRect(px, py + cellPx * 0.76, cellPx, cellPx * 0.24);
+              }
+            }
+
+            // Completed line check tint
+            const lineDone = !scan.vert ? doneSet.has(gy) : doneSet.has(gx);
+            const isActiveLine = !scan.vert ? (gy === scan.lineCoord) : (gx === scan.lineCoord);
+
+            if (lineDone && !isActiveLine) {
+              ctx.fillStyle = 'rgba(6, 78, 59, 0.55)';
+              ctx.fillRect(px, py, cellPx, cellPx);
+            } else if (state.spotlight && !isActiveLine) {
+              ctx.fillStyle = 'rgba(9, 14, 26, 0.58)';
+              ctx.fillRect(px, py, cellPx, cellPx);
+            }
+
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.36)';
+            ctx.lineWidth = 0.8;
+            ctx.strokeRect(px, py, cellPx, cellPx);
+
+            if (state.showDiffRing && diffMask[idx]) {
+              ctx.strokeStyle = ed.water[idx] > 0 ? '#fde047' : '#fb7185';
+              ctx.lineWidth = 1.6;
+              ctx.strokeRect(px + 1, py + 1, cellPx - 2, cellPx - 2);
+            }
+
+            if (state.showNumbers && cellPx >= 13) {
+              ctx.fillStyle = (!isActiveLine && state.spotlight) ? 'rgba(226,232,240,0.48)' : tok.fg;
+              ctx.font = `700 ${Math.max(9, Math.min(13, Math.floor(cellPx * 0.5)))}px sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(lineDone && !isActiveLine ? '✓' : tok.sym, px + cellPx / 2, py + cellPx / 2 + 0.5);
+            }
+
+            // Selected Segment Highlight
+            if (selCells.has(`${gx},${gy}`)) {
+              ctx.strokeStyle = '#fb923c';
+              ctx.lineWidth = 2.6;
+              ctx.strokeRect(px + 1.2, py + 1.2, cellPx - 2.4, cellPx - 2.4);
+            }
+          }
+        }
+
+        // 2F Plaza boundary if visible
+        if (PLAZA_X1 >= x0 && PLAZA_X0 <= x1 && PLAZA_Y1 >= y0 && PLAZA_Y0 <= y1) {
+          const bx0 = ox + padL + Math.max(0, PLAZA_X0 - x0) * cellPx;
+          const by0 = oy + padT + Math.max(0, PLAZA_Y0 - y0) * cellPx;
+          const bx1 = ox + padL + Math.min(cols, PLAZA_X1 - x0 + 1) * cellPx;
+          const by1 = oy + padT + Math.min(rows, PLAZA_Y1 - y0 + 1) * cellPx;
+          ctx.save();
+          ctx.strokeStyle = '#2dd4bf';
+          ctx.lineWidth = 2.4;
+          ctx.strokeRect(bx0, by0, bx1 - bx0, by1 - by0);
+          ctx.restore();
+        }
+
+        // 16x16 Chunk dashed boundaries
+        ctx.save();
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.55)';
+        ctx.lineWidth = 1.3;
+        ctx.setLineDash([4, 3]);
+        for (let c = 0; c <= cols; c++) {
+          if (((x0 + c) - CHUNK_OX) % CHUNK_SIZE === 0) {
+            const lx = ox + padL + c * cellPx;
+            ctx.beginPath(); ctx.moveTo(lx, oy + padT); ctx.lineTo(lx, oy + padT + rows * cellPx); ctx.stroke();
+          }
+        }
+        for (let r = 0; r <= rows; r++) {
+          if (((y0 + r) - CHUNK_OY) % CHUNK_SIZE === 0) {
+            const ly = oy + padT + r * cellPx;
+            ctx.beginPath(); ctx.moveTo(ox + padL, ly); ctx.lineTo(ox + padL + cols * cellPx, ly); ctx.stroke();
+          }
+        }
+        ctx.restore();
+
+        // Active Row / Column Ruler Frame + Walk Start Beacon
+        if (!scan.vert && scan.lineCoord >= y0 && scan.lineCoord <= y1) {
+          const ry = oy + padT + (scan.lineCoord - y0) * cellPx;
+          const rw = cols * cellPx;
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.6;
+          ctx.strokeRect(ox + padL - 1, ry - 1, rw + 2, cellPx + 2);
+
+          // Start directional marker badge
+          const startPx = scan.forward ? (ox + padL) : (ox + padL + rw);
+          ctx.fillStyle = '#fde047';
+          ctx.font = '800 11px sans-serif';
+          ctx.textAlign = scan.forward ? 'left' : 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(scan.forward ? '▶ 起点(向东)' : '起点(折返向西) ◀', startPx, Math.max(12, ry - 3));
+        } else if (scan.vert && scan.lineCoord >= x0 && scan.lineCoord <= x1) {
+          const rx = ox + padL + (scan.lineCoord - x0) * cellPx;
+          const rh = rows * cellPx;
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.6;
+          ctx.strokeRect(rx - 1, oy + padT - 1, cellPx + 2, rh + 2);
+        }
+
+        return { ox, oy, padL, padT, cellPx, cols, rows, usedH, x0, y0 };
+      }
+
+      let lastMainGridGeom = null;
+      function drawMainHudCanvas(scan) {
+        const rect = hudCanvas.parentElement.getBoundingClientRect();
+        const cssW = Math.max(300, rect.width || 640);
+        lastMainGridGeom = renderWorkGrid(hudCtx, cssW, null, scan, { maxCell: 34 });
+      }
+
+      /* ================= 8. Document Picture-in-Picture & Video PiP Fallback ================= */
+      let pipWin = null;
+      let pipRefs = null;
+      let videoPipStreamCanvas = null;
+      let videoPipEl = null;
+
+      function getCompactViewportForPip(scan) {
+        // Keep PiP zoomed nicely around the active line if the work zone is tall (> 11 rows)
+        const MAX_ROWS = 11, MAX_COLS = 22;
+        let x0 = state.x0, x1 = state.x1, y0 = state.y0, y1 = state.y1;
+        if (!scan.vert && (y1 - y0 + 1) > MAX_ROWS) {
+          const half = Math.floor(MAX_ROWS / 2);
+          y0 = Math.max(state.y0, Math.min(state.y1 - MAX_ROWS + 1, scan.lineCoord - half));
+          y1 = y0 + MAX_ROWS - 1;
+        }
+        if ((x1 - x0 + 1) > MAX_COLS) {
+          const center = scan.vert ? scan.lineCoord : Math.round((state.x0 + state.x1) / 2);
+          const half = Math.floor(MAX_COLS / 2);
+          x0 = Math.max(state.x0, Math.min(state.x1 - MAX_COLS + 1, center - half));
+          x1 = x0 + MAX_COLS - 1;
+        }
+        return { x0, x1, y0, y1 };
+      }
+
+      function renderPipWindow(scan) {
+        if (pipWin && !pipWin.closed && pipRefs) {
+          const r = pipRefs;
+          r.title.textContent = `${state.zoneShort} · ${EDITIONS[state.edition].label}`;
+          r.lineBadge.textContent = `${scan.lineLabel} ${scan.dirArrow}`;
+          r.anchor.textContent = `起: ${plazaOffset(scan.firstCell.x, scan.firstCell.y)}`;
+          r.pills.innerHTML = scan.segments.map((s, idx) => `
+            <button data-seg="${idx}" class="pip-pill ${state.selectedSegIdx === idx ? 'sel' : ''} ${s.token.muted ? 'mut' : ''}">
+              <span class="sw" style="background:${s.token.bg};color:${s.token.fg};">${s.token.sym}</span>
+              <span><b>${s.token.label}</b> <em class="cnt">×${s.count}</em></span>
+            </button>
+          `).join('');
+          r.pills.querySelectorAll('.pip-pill').forEach(b => {
+            b.onclick = () => {
+              const i = parseInt(b.dataset.seg, 10);
+              state.selectedSegIdx = (state.selectedSegIdx === i) ? -1 : i;
+              refreshAll();
+            };
+          });
+          const subBox = getCompactViewportForPip(scan);
+          const pipW = Math.max(280, pipWin.innerWidth - 16);
+          const pipCtx = r.canvas.getContext('2d');
+          r.geom = renderWorkGrid(pipCtx, pipW, subBox, scan, {
+            dpr: pipWin.devicePixelRatio || 1,
+            padL: 24, padT: 18, padR: 6, padB: 6, maxCell: 26
+          });
+        }
+
+        if (videoPipStreamCanvas && document.pictureInPictureElement === videoPipEl) {
+          drawVideoPipFrame(scan);
+        }
+      }
+
+      async function openDocumentPip() {
+        if (pipWin && !pipWin.closed) {
+          pipWin.focus();
+          return;
+        }
+        if (!('documentPictureInPicture' in window)) {
+          return openVideoPipFallback();
+        }
+        try {
+          pipWin = await window.documentPictureInPicture.requestWindow({ width: 450, height: 430 });
+          const doc = pipWin.document;
+          doc.head.innerHTML = `
+            <meta charset="UTF-8" />
+            <title>星布谷地施工 HUD</title>
+            <style>
+              * { box-sizing: border-box; }
+              body {
+                margin: 0; padding: 8px;
+                background: #090e1a; color: #f8fafc;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+                font-size: 12px; display: flex; flex-direction: column; gap: 6px;
+                user-select: none;
+              }
+              .top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+              .title { font-weight: 700; font-size: 12.5px; color: #2dd4bf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+              .line-badge {
+                padding: 2px 7px; border-radius: 6px; background: #134e4a; color: #99f6e4;
+                font-family: ui-monospace, monospace; font-weight: 700; font-size: 11.5px; white-space: nowrap;
+              }
+              .anchor { font-size: 11px; color: #94a3b8; font-family: ui-monospace, monospace; }
+              .pills {
+                display: flex; flex-wrap: wrap; gap: 4px;
+                padding: 6px; border-radius: 8px; background: #111827; border: 1px solid #1e293b;
+              }
+              .pip-pill {
+                display: inline-flex; align-items: center; gap: 5px;
+                padding: 4px 7px; border-radius: 7px; border: 1.5px solid #283548;
+                background: #172033; color: #f8fafc; font-size: 12px; cursor: pointer;
+              }
+              .pip-pill.sel { border-color: #fb923c; background: #431407; }
+              .pip-pill.mut { opacity: 0.62; }
+              .sw {
+                width: 18px; height: 18px; border-radius: 4px;
+                display: inline-flex; align-items: center; justify-content: center;
+                font-size: 10px; font-weight: 800;
+              }
+              .cnt { font-style: normal; font-weight: 900; font-size: 13.5px; color: #2dd4bf; }
+              .pip-pill.sel .cnt { color: #fdba74; }
+              .cwrap { border-radius: 8px; overflow: hidden; border: 1px solid #1e293b; background: #060a12; }
+              canvas { width: 100%; height: auto; display: block; cursor: pointer; }
+              .bar { display: flex; align-items: center; gap: 5px; }
+              .pbtn {
+                padding: 7px 9px; border-radius: 7px; border: 1px solid #283548;
+                background: #172033; color: #f8fafc; font-size: 12px; font-weight: 700; cursor: pointer;
+              }
+              .pbtn:hover { border-color: #14b8a6; }
+              .pbtn.pri { flex: 1; background: #0d9488; border-color: #14b8a6; color: #ffffff; font-size: 12.5px; }
+            </style>
+          `;
+          doc.body.innerHTML = `
+            <div class="top">
+              <span id="pTitle" class="title"></span>
+              <span id="pLine" class="line-badge"></span>
+            </div>
+            <div id="pAnchor" class="anchor"></div>
+            <div id="pPills" class="pills"></div>
+            <div class="cwrap"><canvas id="pCanvas"></canvas></div>
+            <div class="bar">
+              <button id="pPrev" class="pbtn" title="上一行 (↑)">⏮</button>
+              <button id="pNextDone" class="pbtn pri" title="打卡并下一行 (Space / ↓)">✅ 完成 · 下一行</button>
+              <button id="pSpeak" class="pbtn" title="朗读口诀 (R)">🔊</button>
+              <button id="pWalk" class="pbtn" title="切换蛇形/单向 (D)">🐍</button>
+            </div>
+          `;
+          pipRefs = {
+            title: doc.getElementById('pTitle'),
+            lineBadge: doc.getElementById('pLine'),
+            anchor: doc.getElementById('pAnchor'),
+            pills: doc.getElementById('pPills'),
+            canvas: doc.getElementById('pCanvas'),
+            geom: null
+          };
+          doc.getElementById('pPrev').onclick = () => stepLine(-1, false, true);
+          doc.getElementById('pNextDone').onclick = () => stepLine(1, true, true);
+          doc.getElementById('pSpeak').onclick = () => speakCurrentLine(true);
+          doc.getElementById('pWalk').onclick = () => cycleWalkMode();
+          pipRefs.canvas.addEventListener('click', e => handleGridClick(e, pipRefs.canvas, pipRefs.geom));
+          pipWin.addEventListener('keydown', handleKeyShortcuts);
+          pipWin.addEventListener('resize', () => renderPipWindow(computeActiveScan()));
+          pipWin.addEventListener('pagehide', () => {
+            pipWin = null; pipRefs = null;
+            document.getElementById('pipStateBadge').style.display = 'none';
+          });
+          document.getElementById('pipStateBadge').style.display = 'inline-flex';
+          renderPipWindow(computeActiveScan());
+        } catch (err) {
+          openVideoPipFallback();
+        }
+      }
+
+      function drawVideoPipFrame(scan) {
+        if (!videoPipStreamCanvas) {
+          videoPipStreamCanvas = document.createElement('canvas');
+          videoPipStreamCanvas.width = 600;
+          videoPipStreamCanvas.height = 460;
+        }
+        const ctx = videoPipStreamCanvas.getContext('2d');
+        const W = 600, H = 460;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = '#090e1a';
+        ctx.fillRect(0, 0, W, H);
+
+        // Header strip
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(0, 0, W, 56);
+        ctx.fillStyle = '#2dd4bf';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`${state.zoneShort} · ${scan.lineLabel} (${scan.dirWord})`, 12, 8);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '13px monospace';
+        ctx.fillText(`起点距广场: ${plazaOffset(scan.firstCell.x, scan.firstCell.y)}`, 12, 32);
+
+        // Segment pills banner
+        let px = 12, py = 64;
+        ctx.font = 'bold 14px sans-serif';
+        scan.segments.forEach(s => {
+          const txt = `${s.token.label} ×${s.count}`;
+          const tw = ctx.measureText(txt).width + 20;
+          if (px + tw > W - 12) { px = 12; py += 30; }
+          ctx.fillStyle = s.token.bg;
+          ctx.fillRect(px, py, tw, 24);
+          ctx.fillStyle = s.token.fg;
+          ctx.textBaseline = 'middle';
+          ctx.fillText(txt, px + 10, py + 12);
+          px += tw + 6;
+        });
+
+        const gridTop = Math.min(165, py + 34);
+        const subBox = getCompactViewportForPip(scan);
+        renderWorkGrid(ctx, W, subBox, scan, {
+          skipResize: true, offsetX: 0, offsetY: gridTop,
+          padL: 28, padT: 20, padR: 12, padB: 8, maxCell: Math.floor((H - gridTop - 30) / Math.max(1, subBox.y1 - subBox.y0 + 1))
+        });
+      }
+
+      async function openVideoPipFallback() {
+        try {
+          const scan = computeActiveScan();
+          drawVideoPipFrame(scan);
+          if (!videoPipEl) {
+            videoPipEl = document.createElement('video');
+            videoPipEl.muted = true;
+            videoPipEl.playsInline = true;
+            videoPipEl.style.position = 'fixed';
+            videoPipEl.style.width = '1px';
+            videoPipEl.style.height = '1px';
+            videoPipEl.style.opacity = '0';
+            videoPipEl.style.pointerEvents = 'none';
+            document.body.appendChild(videoPipEl);
+            videoPipEl.srcObject = videoPipStreamCanvas.captureStream(12);
+          }
+          await videoPipEl.play();
+          await videoPipEl.requestPictureInPicture();
+          document.getElementById('pipStateBadge').style.display = 'inline-flex';
+          videoPipEl.addEventListener('leavepictureinpicture', () => {
+            if (!pipWin) document.getElementById('pipStateBadge').style.display = 'none';
+          }, { once: true });
+        } catch (e) {
+          alert('当前浏览器不支持画中画小窗。建议使用桌面版 Chrome / Edge，或使用仓库 tools/hexia_overlay_hud.py 悬浮脚本。');
+        }
+      }
+
+      /* ================= 9. Zone Material & Facility Inspector ================= */
+      function renderZoneMaterials() {
+        const ed = EDITIONS[state.edition];
+        const counts = new Map();
+        const add = (label, swatch) => {
+          const cur = counts.get(label) || { count: 0, swatch };
+          cur.count++;
+          counts.set(label, cur);
+        };
+
+        for (let y = state.y0; y <= state.y1; y++) {
+          for (let x = state.x0; x <= state.x1; x++) {
+            const idx = y * MAP_W + x;
+            if (baseZones[idx] !== 2) continue;
+            const lv = ed.elev[idx], wt = ed.water[idx], rd = ed.road[idx];
+            add(`土层 ${lv}F`, LAYER_COLORS[Math.max(0, Math.min(9, lv - 1))]);
+            if (wt === 3) add('🐟 刷鱼深水格', '#0284c7');
+            else if (wt === 2) add('💧 叠瀑跌水格', '#06b6d4');
+            else if (wt === 1) add('🪞 景观曲水格', '#3b82f6');
+            if (rd > 0) add(`🛣️ ${ROAD_SHORT[rd]}`, ROAD_COLORS[rd]);
+          }
+        }
+
+        const facilities = [];
+        BUNDLE.bridges.forEach(br => {
+          if (br.x + br.w - 1 >= state.x0 && br.x <= state.x1 && br.y + br.h - 1 >= state.y0 && br.y <= state.y1) {
+            facilities.push(`🌉 <b>${br.id}</b> ${br.type} <span class="mono">(${br.x},${br.y}) ${br.layer}F</span>`);
+          }
+        });
+        BUNDLE.ramps.forEach(rp => {
+          if (rp.x + rp.w - 1 >= state.x0 && rp.x <= state.x1 && rp.y + rp.h - 1 >= state.y0 && rp.y <= state.y1) {
+            facilities.push(`🪜 <b>${rp.id}</b> ${rp.type} <span class="mono">(${rp.x},${rp.y}) ${rp.fromL}→${rp.toL}F</span>`);
+          }
+        });
+
+        const rowsHtml = Array.from(counts.entries())
+          .sort((a, b) => b[1].count - a[1].count)
+          .slice(0, 7)
+          .map(([k, v]) => `
+            <div class="stat-row">
+              <span style="display:inline-flex;align-items:center;gap:6px;">
+                <span style="width:10px;height:10px;border-radius:3px;background:${v.swatch};display:inline-block;"></span>${k}
+              </span>
+              <b class="mono">${v.count} 格</b>
+            </div>
+          `).join('');
+
+        const facHtml = facilities.length
+          ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border-subtle);font-size:11.5px;line-height:1.6;">
+               <div style="font-weight:700;color:var(--muted);margin-bottom:2px;">区内桥梁与坡道定位：</div>
+               ${facilities.slice(0, 6).map(f => `<div>${f}</div>`).join('')}
+               ${facilities.length > 6 ? `<div style="color:var(--muted);">…共 ${facilities.length} 处设施</div>` : ''}
+             </div>`
+          : '';
+
+        document.getElementById('zoneMaterialList').innerHTML = rowsHtml + facHtml;
+      }
+
+      /* ================= 10. UI Refresh & Interactive Controls ================= */
+      function renderZoneList() {
+        const list = ZONE_CATALOG[state.activeCat] || [];
+        const box = document.getElementById('zoneList');
+        const axisSuffix = isVerticalWalk() ? 'col' : 'row';
+        box.innerHTML = list.map(z => {
+          const tot = isVerticalWalk() ? (z.x1 - z.x0 + 1) : (z.y1 - z.y0 + 1);
+          const doneArr = savedProgress[`${z.key}|${axisSuffix}`] || [];
+          const doneCnt = doneArr.filter(c => isVerticalWalk() ? (c >= z.x0 && c <= z.x1) : (c >= z.y0 && c <= z.y1)).length;
+          const isAllDone = doneCnt >= tot && tot > 0;
+          const progTxt = doneCnt > 0 ? (isAllDone ? '✓ 完工' : `${doneCnt}/${tot}`) : `${z.x1 - z.x0 + 1}×${z.y1 - z.y0 + 1}`;
+          return `
+            <button data-zkey="${z.key}" class="zone-item ${state.zoneKey === z.key ? 'active' : ''}">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${z.short}</span>
+              <span class="zone-prog mono ${isAllDone ? 'done' : ''}">${progTxt}</span>
+            </button>
+          `;
+        }).join('');
+        box.querySelectorAll('.zone-item').forEach(btn => {
+          btn.onclick = () => selectZoneByKey(btn.dataset.zkey);
+        });
+      }
+
+      function selectZoneByKey(zkey) {
+        const all = [...ZONE_CATALOG.scenic, ...ZONE_CATALOG.yards, ...ZONE_CATALOG.chunks];
+        const found = all.find(z => z.key === zkey);
+        if (!found) return;
+        state.activeCat = found.cat;
+        document.querySelectorAll('#zoneCatTabs button').forEach(b => b.classList.toggle('active', b.dataset.cat === found.cat));
+        state.zoneKey = found.key;
+        state.zoneTitle = found.title;
+        state.zoneShort = found.short;
+        state.zoneTip = found.tip;
+        state.x0 = found.x0; state.y0 = found.y0;
+        state.x1 = found.x1; state.y1 = found.y1;
+
+        // Jump automatically to first uncompleted step in this zone!
+        const doneSet = getDoneSet();
+        let firstOpen = 0;
+        for (let s = 0; s < totalSteps(); s++) {
+          if (!doneSet.has(lineCoordForStep(s))) { firstOpen = s; break; }
+        }
+        state.stepIdx = firstOpen;
+        state.selectedSegIdx = -1;
+        syncBoxInputs();
+        refreshAll();
+      }
+
+      function syncBoxInputs() {
+        document.getElementById('inpX0').value = state.x0;
+        document.getElementById('inpX1').value = state.x1;
+        document.getElementById('inpY0').value = state.y0;
+        document.getElementById('inpY1').value = state.y1;
+      }
+
+      function applyCustomBox(x0, y0, x1, y1) {
+        const nx0 = Math.max(0, Math.min(MAP_W - 1, Math.min(x0, x1)));
+        const nx1 = Math.max(0, Math.min(MAP_W - 1, Math.max(x0, x1)));
+        const ny0 = Math.max(0, Math.min(MAP_H - 1, Math.min(y0, y1)));
+        const ny1 = Math.max(0, Math.min(MAP_H - 1, Math.max(y0, y1)));
+        state.x0 = nx0; state.x1 = nx1; state.y0 = ny0; state.y1 = ny1;
+        state.zoneKey = `custom:${nx0},${ny0},${nx1},${ny1}`;
+        const cx = Math.round((nx0 + nx1) / 2), cy = Math.round((ny0 + ny1) / 2);
+        state.zoneShort = `自定义区 (${chunkOf(cx, cy)})`;
+        state.zoneTitle = `✏️ 自定义施工框 X:${nx0}..${nx1} · Y:${ny0}..${ny1}`;
+        state.zoneTip = `中心位于区块 ${chunkOf(cx, cy)} · 距2F露卡树广场 [${plazaOffset(cx, cy)}]`;
+        state.stepIdx = 0;
+        state.selectedSegIdx = -1;
+        syncBoxInputs();
+        refreshAll();
+      }
+
+      function refreshAll() {
+        state.stepIdx = Math.max(0, Math.min(totalSteps() - 1, state.stepIdx));
+        const scan = computeActiveScan();
+        const doneSet = getDoneSet();
+        const isCurDone = doneSet.has(scan.lineCoord);
+
+        // Header & Back Link sync
+        const focusParam = state.zoneKey.startsWith('scenic:')
+          ? `scenic=${state.zoneKey.split(':')[1]}`
+          : (state.zoneKey.startsWith('yard:') ? `focus=${state.zoneKey.split(':')[1]}` : '');
+        document.getElementById('linkBackBlueprint').href = `./index.html#edition=${state.edition}${focusParam ? '&' + focusParam : ''}`;
+
+        document.getElementById('zoneTitle').textContent = state.zoneTitle;
+        document.getElementById('zoneDimBadge').textContent = `${state.x1 - state.x0 + 1}×${state.y1 - state.y0 + 1} 格`;
+        document.getElementById('zoneTipText').textContent = state.zoneTip;
+        document.getElementById('btnNextDiff').style.display = state.phase === 'diff' ? 'inline-flex' : 'none';
+
+        // Active Line & Walk Direction Banner
+        document.getElementById('curLineTitle').textContent = scan.lineLabel;
+        const spanRange = !scan.vert
+          ? `X: ${scan.firstCell.x} ➔ ${scan.lastCell.x}`
+          : `Y: ${scan.firstCell.y} ➔ ${scan.lastCell.y}`;
+        document.getElementById('curWalkBadge').textContent = `${scan.dirArrow} ${scan.dirWord} (${spanRange})`;
+        document.getElementById('curRowDoneTag').style.display = isCurDone ? 'inline-flex' : 'none';
+        document.getElementById('curPlazaAnchor').textContent = `📐 起点距2F广场：${plazaOffset(scan.firstCell.x, scan.firstCell.y)}`;
+
+        // RLE Pills
+        const strip = document.getElementById('rleStrip');
+        strip.innerHTML = scan.segments.map((s, idx) => {
+          const coordSub = !scan.vert
+            ? (s.count === 1 ? `X=${s.startX}` : `X:${s.startX}→${s.endX}`)
+            : (s.count === 1 ? `Y=${s.startY}` : `Y:${s.startY}→${s.endY}`);
+          return `
+            <div role="listitem" data-seg="${idx}" class="rle-pill ${state.selectedSegIdx === idx ? 'selected' : ''} ${s.token.muted ? 'muted-pill' : ''}">
+              <span class="rle-idx mono">#${idx + 1}</span>
+              <span class="rle-swatch" style="background:${s.token.bg};color:${s.token.fg};">${s.token.sym}</span>
+              <div class="rle-body">
+                <div class="rle-main">
+                  <span>${s.token.label}</span>
+                  <span class="rle-cnt mono">×${s.count}</span>
+                </div>
+                <span class="rle-sub mono">${coordSub}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        strip.querySelectorAll('.rle-pill').forEach(el => {
+          el.onclick = () => {
+            const idx = parseInt(el.dataset.seg, 10);
+            state.selectedSegIdx = (state.selectedSegIdx === idx) ? -1 : idx;
+            refreshAll();
+          };
+        });
+
+        document.getElementById('plainChantText').textContent = `🗣️ ${scan.voiceText}`;
+
+        // Progress Bar
+        let doneInZone = 0;
+        const tot = totalSteps();
+        for (let s = 0; s < tot; s++) {
+          if (doneSet.has(lineCoordForStep(s))) doneInZone++;
+        }
+        const pct = tot > 0 ? Math.round((doneInZone / tot) * 100) : 0;
+        document.getElementById('progCountText').textContent = `${doneInZone} / ${tot} (${pct}%)`;
+        document.getElementById('progBarFill').style.width = `${pct}%`;
+        document.getElementById('btnToggleRowDone').textContent = isCurDone ? '↩ 取消本行打卡' : '✓ 标记本行完成';
+
+        // Sticky Bottom Deck
+        document.getElementById('deckZoneShort').textContent = state.zoneShort;
+        document.getElementById('deckLineInfo').textContent = `${scan.lineLabel} ${scan.dirArrow}`;
+
+        renderZoneList();
+        renderZoneMaterials();
+        drawMinimap();
+        drawMainHudCanvas(scan);
+        renderPipWindow(scan);
+        updateMediaSessionMetadata(scan);
+      }
+
+      function stepLine(delta, markCurrentDone = false, allowSpeak = true) {
+        const curCoord = lineCoordForStep(state.stepIdx);
+        if (markCurrentDone) setLineDone(curCoord, true);
+        const next = Math.max(0, Math.min(totalSteps() - 1, state.stepIdx + delta));
+        state.stepIdx = next;
+        state.selectedSegIdx = -1;
+        if (autoTimerHandle) autoTimerStartMs = Date.now();
+        refreshAll();
+        if (allowSpeak) speakCurrentLine(false);
+      }
+
+      function jumpToNextDiffLine() {
+        const tot = totalSteps();
+        for (let offset = 1; offset <= tot; offset++) {
+          const cand = (state.stepIdx + offset) % tot;
+          const coord = lineCoordForStep(cand);
+          let hasDiff = false;
+          if (!isVerticalWalk()) {
+            for (let x = state.x0; x <= state.x1; x++) {
+              if (diffMask[coord * MAP_W + x]) { hasDiff = true; break; }
+            }
+          } else {
+            for (let y = state.y0; y <= state.y1; y++) {
+              if (diffMask[y * MAP_W + coord]) { hasDiff = true; break; }
+            }
+          }
+          if (hasDiff) {
+            state.stepIdx = cand;
+            state.selectedSegIdx = -1;
+            refreshAll();
+            speakCurrentLine(false);
+            return;
+          }
+        }
+      }
+
+      function cycleWalkMode() {
+        const order = ['snake', 'we', 'ew', 'ns', 'vsnake'];
+        const next = order[(order.indexOf(state.walkMode) + 1) % order.length];
+        setWalkMode(next);
+      }
+
+      function setWalkMode(mode) {
+        const wasVert = isVerticalWalk();
+        state.walkMode = mode;
+        if (wasVert !== isVerticalWalk()) state.stepIdx = 0;
+        state.selectedSegIdx = -1;
+        document.querySelectorAll('#walkDirGroup button').forEach(b => b.classList.toggle('active', b.dataset.walk === mode));
+        updateReverseBtnText();
+        refreshAll();
+      }
+
+      function updateReverseBtnText() {
+        const btn = document.getElementById('btnReverseOrder');
+        if (!isVerticalWalk()) {
+          btn.textContent = state.reverseOrder ? '🔼 推进：由南向北' : '🔽 推进：由北向南';
+        } else {
+          btn.textContent = state.reverseOrder ? '◀️ 推进：由东向西' : '▶️ 推进：由西向东';
+        }
+      }
+
+      function handleGridClick(e, canvas, geom) {
+        if (!geom) return;
+        const rect = canvas.getBoundingClientRect();
+        const cx = e.clientX - rect.left;
+        const cy = e.clientY - rect.top;
+        const col = Math.floor((cx - geom.ox - geom.padL) / geom.cellPx);
+        const row = Math.floor((cy - geom.oy - geom.padT) / geom.cellPx);
+        if (col < 0 || col >= geom.cols || row < 0 || row >= geom.rows) return;
+        const gx = geom.x0 + col;
+        const gy = geom.y0 + row;
+        state.stepIdx = stepForLineCoord(isVerticalWalk() ? gx : gy);
+
+        // Also highlight clicked segment
+        const scan = computeActiveScan();
+        const segIdx = scan.segments.findIndex(s => s.cells.some(c => c.x === gx && c.y === gy));
+        state.selectedSegIdx = segIdx;
+        refreshAll();
+      }
+
+      function handleKeyShortcuts(e) {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+        if (e.code === 'Space' || e.key === 'ArrowDown' || e.key === 'j' || e.key === 'J') {
+          e.preventDefault();
+          stepLine(1, e.code === 'Space', true);
+        } else if (e.key === 'ArrowUp' || e.key === 'k' || e.key === 'K') {
+          e.preventDefault();
+          stepLine(-1, false, true);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          const len = computeActiveScan().segments.length;
+          state.selectedSegIdx = Math.min(len - 1, state.selectedSegIdx + 1);
+          refreshAll();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          state.selectedSegIdx = Math.max(-1, state.selectedSegIdx - 1);
+          refreshAll();
+        } else if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          speakCurrentLine(true);
+        } else if (e.key === 'd' || e.key === 'D') {
+          e.preventDefault();
+          cycleWalkMode();
+        }
+      }
+
+      /* ================= 11. Event Listeners & Minimap Drag-Select ================= */
+      document.getElementById('themeBtn').onclick = () => {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('hexia_theme', next);
+      };
+
+      document.querySelectorAll('#hudEditionGroup button').forEach(btn => {
+        btn.onclick = () => {
+          state.edition = btn.dataset.ed;
+          document.querySelectorAll('#hudEditionGroup button').forEach(b => b.classList.toggle('active', b === btn));
+          refreshAll();
+        };
+      });
+
+      document.querySelectorAll('#phaseGroup button').forEach(btn => {
+        btn.onclick = () => {
+          state.phase = btn.dataset.phase;
+          state.selectedSegIdx = -1;
+          document.querySelectorAll('#phaseGroup button').forEach(b => b.classList.toggle('active', b === btn));
+          refreshAll();
+        };
+      });
+
+      document.querySelectorAll('#zoneCatTabs button').forEach(btn => {
+        btn.onclick = () => {
+          state.activeCat = btn.dataset.cat;
+          document.querySelectorAll('#zoneCatTabs button').forEach(b => b.classList.toggle('active', b === btn));
+          renderZoneList();
+        };
+      });
+
+      document.querySelectorAll('#walkDirGroup button').forEach(btn => {
+        btn.onclick = () => setWalkMode(btn.dataset.walk);
+      });
+
+      document.getElementById('btnReverseOrder').onclick = () => {
+        state.reverseOrder = !state.reverseOrder;
+        state.stepIdx = 0;
+        updateReverseBtnText();
+        refreshAll();
+      };
+
+      ['inpX0', 'inpX1', 'inpY0', 'inpY1'].forEach(id => {
+        document.getElementById(id).onchange = () => {
+          applyCustomBox(
+            parseInt(document.getElementById('inpX0').value || '0', 10),
+            parseInt(document.getElementById('inpY0').value || '0', 10),
+            parseInt(document.getElementById('inpX1').value || '20', 10),
+            parseInt(document.getElementById('inpY1').value || '20', 10)
+          );
+        };
+      });
+
+      document.getElementById('btnDragMode').onclick = () => {
+        state.miniDragMode = !state.miniDragMode;
+        document.getElementById('btnDragMode').textContent = state.miniDragMode ? '🖱️ 缩略图：拖拽框选' : '🎯 缩略图：点击移框';
+      };
+
+      let mDrag = false, mStartX = 0, mStartY = 0;
+      function miniEventToGrid(e) {
+        const rect = miniCanvas.getBoundingClientRect();
+        const gx = Math.max(0, Math.min(MAP_W - 1, Math.floor(((e.clientX - rect.left) / rect.width) * MAP_W)));
+        const gy = Math.max(0, Math.min(MAP_H - 1, Math.floor(((e.clientY - rect.top) / rect.height) * MAP_H)));
+        return { gx, gy };
+      }
+      miniCanvas.addEventListener('pointerdown', e => {
+        const { gx, gy } = miniEventToGrid(e);
+        if (!state.miniDragMode) {
+          const hw = Math.floor((state.x1 - state.x0) / 2);
+          const hh = Math.floor((state.y1 - state.y0) / 2);
+          applyCustomBox(gx - hw, gy - hh, gx + hw, gy + hh);
+          return;
+        }
+        mDrag = true;
+        mStartX = gx; mStartY = gy;
+        miniCanvas.setPointerCapture(e.pointerId);
+      });
+      miniCanvas.addEventListener('pointermove', e => {
+        if (!mDrag) return;
+        const { gx, gy } = miniEventToGrid(e);
+        if (Math.abs(gx - mStartX) >= 3 && Math.abs(gy - mStartY) >= 3) {
+          state.x0 = Math.min(mStartX, gx); state.x1 = Math.max(mStartX, gx);
+          state.y0 = Math.min(mStartY, gy); state.y1 = Math.max(mStartY, gy);
+          drawMinimap();
+        }
+      });
+      miniCanvas.addEventListener('pointerup', e => {
+        if (!mDrag) return;
+        mDrag = false;
+        const { gx, gy } = miniEventToGrid(e);
+        if (Math.abs(gx - mStartX) < 3 && Math.abs(gy - mStartY) < 3) {
+          // Single click: center an 18x16 box around clicked point
+          applyCustomBox(gx - 9, gy - 8, gx + 8, gy + 7);
+        } else {
+          applyCustomBox(mStartX, mStartY, gx, gy);
+        }
+      });
+
+      hudCanvas.addEventListener('click', e => handleGridClick(e, hudCanvas, lastMainGridGeom));
+      hudCanvas.addEventListener('pointermove', e => {
+        if (!lastMainGridGeom) return;
+        const g = lastMainGridGeom;
+        const rect = hudCanvas.getBoundingClientRect();
+        const col = Math.floor((e.clientX - rect.left - g.ox - g.padL) / g.cellPx);
+        const row = Math.floor((e.clientY - rect.top - g.oy - g.padT) / g.cellPx);
+        if (col >= 0 && col < g.cols && row >= 0 && row < g.rows) {
+          const gx = g.x0 + col, gy = g.y0 + row;
+          const tok = classifyCell(gx, gy);
+          document.getElementById('canvasHoverInfo').textContent = `(${gx}, ${gy}) · ${tok.label} · [${plazaOffset(gx, gy)}]`;
+        }
+      });
+
+      document.getElementById('chkSpotlight').onchange = e => { state.spotlight = e.target.checked; refreshAll(); };
+      document.getElementById('chkShowNumbers').onchange = e => { state.showNumbers = e.target.checked; refreshAll(); };
+      document.getElementById('chkShowDiffRing').onchange = e => { state.showDiffRing = e.target.checked; refreshAll(); };
+
+      document.getElementById('btnPrevLine').onclick = () => stepLine(-1, false, true);
+      document.getElementById('btnDoneNextLine').onclick = () => stepLine(1, true, true);
+      document.getElementById('btnJustNextLine').onclick = () => stepLine(1, false, true);
+      document.getElementById('btnSpeakNow').onclick = () => speakCurrentLine(true);
+      document.getElementById('btnDeckSpeak').onclick = () => speakCurrentLine(true);
+      document.getElementById('btnNextDiff').onclick = jumpToNextDiffLine;
+
+      document.getElementById('btnCopyChant').onclick = async () => {
+        const scan = computeActiveScan();
+        const txt = `[${state.zoneShort}] ${scan.lineLabel} (${plazaOffset(scan.firstCell.x, scan.firstCell.y)}) — ${scan.voiceText}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          const b = document.getElementById('btnCopyChant');
+          b.textContent = '✓ 已复制';
+          setTimeout(() => { b.textContent = '📋 复制口诀'; }, 1200);
+        } catch (_) {}
+      };
+
+      document.getElementById('btnToggleRowDone').onclick = () => {
+        const coord = lineCoordForStep(state.stepIdx);
+        const done = getDoneSet().has(coord);
+        setLineDone(coord, !done);
+        refreshAll();
+      };
+      document.getElementById('btnResetZoneProg').onclick = () => {
+        delete savedProgress[progressBucketKey()];
+        saveProgress();
+        state.stepIdx = 0;
+        refreshAll();
+      };
+
+      document.getElementById('btnOpenPipTop').onclick = openDocumentPip;
+      document.getElementById('btnOpenPipCockpit').onclick = openDocumentPip;
+      document.getElementById('btnDeckPip').onclick = openDocumentPip;
+      document.getElementById('btnVideoPipFallback').onclick = openVideoPipFallback;
+      document.getElementById('btnMediaKey').onclick = toggleMediaKeyBlindControl;
+      document.getElementById('selAutoTimer').onchange = e => configureAutoTimer(parseInt(e.target.value, 10));
+
+      window.addEventListener('keydown', handleKeyShortcuts);
+      window.addEventListener('resize', () => {
+        const scan = computeActiveScan();
+        drawMinimap();
+        drawMainHudCanvas(scan);
+      });
+
+      /* ================= 12. Parse Deep-Link Parameters from index.html ================= */
+      const rawParams = (window.location.search.replace(/^\?/, '') + '&' + window.location.hash.replace(/^#/, ''));
+      const params = new URLSearchParams(rawParams);
+      const pEd = params.get('edition') || params.get('ed');
+      if (pEd === 'v5' || pEd === 'v6') {
+        state.edition = pEd;
+        document.querySelectorAll('#hudEditionGroup button').forEach(b => b.classList.toggle('active', b.dataset.ed === pEd));
+      }
+      const pPhase = params.get('phase');
+      if (['all', 'elev', 'water', 'road', 'diff'].includes(pPhase)) {
+        state.phase = pPhase;
+        document.querySelectorAll('#phaseGroup button').forEach(b => b.classList.toggle('active', b.dataset.phase === pPhase));
+      }
+
+      updateTotalSavedBadge();
+      const pBox = params.get('box');
+      const pScenic = params.get('scenic');
+      const pFocus = params.get('focus') || params.get('yard') || params.get('b');
+      const pChunk = params.get('chunk');
+
+      if (pBox && /^\d+,\d+,\d+,\d+$/.test(pBox)) {
+        const [bx0, by0, bx1, by1] = pBox.split(',').map(Number);
+        applyCustomBox(bx0, by0, bx1, by1);
+      } else if (pScenic && SCENIC_BOXES[pScenic.toUpperCase()]) {
+        selectZoneByKey(`scenic:${pScenic.toUpperCase()}`);
+      } else if (pFocus && ZONE_CATALOG.yards.some(y => y.key === `yard:${pFocus}`)) {
+        selectZoneByKey(`yard:${pFocus}`);
+      } else if (pChunk && ZONE_CATALOG.chunks.some(c => c.key === `chunk:${pChunk.toUpperCase()}`)) {
+        selectZoneByKey(`chunk:${pChunk.toUpperCase()}`);
+      } else {
+        selectZoneByKey('scenic:U4');
+      }
+    })();
+  </script>
+</body>
+</html>
