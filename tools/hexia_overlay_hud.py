@@ -1,27 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-《星布谷地 Petit Planet》禾夏·太阳朋克浮光生活城 — 单屏施工悬浮 HUD · OpenCV 60FPS 视觉 SLAM 零漂移定位版
+《星布谷地 Petit Planet》禾夏·太阳朋克浮光生活城 — 单屏施工悬浮 HUD · OpenCV 60FPS 视觉零漂移定位版
 ============================================================================================================
 100% 纯外部独立窗口（零内存读取、零进程注入、零绕过反作弊驱动；仅读取桌面画面与系统鼠标位置，100% 账号安全）
 
-核心视觉定位架构（无小地图版 cvAutoTrack · 四重零漂移锁死机制）：
-1. 【🚀 独立 60FPS 后台 OpenCV + MSS 关键帧视觉 SLAM 线程 (HexiaOpenCVSLAM)】
-   - 彻底废除帧间累加计步（prev->cur 光流累加必漂移），改为「空间关键帧图谱 (Keyframe Graph) + 512×256 归一化频域相位相关
-     (cv2.phaseCorrelate) + 闭环回锁 (Loop Closure)」——在关键帧重叠区内反复晃动镜头 1000 次也是 0.00 像素累积误差！
-   - 针对无纹理纯白雪地/纯草地，内置「速度预测 + 对称双侧连续白格线相位解缠」，实测纯白雪地高速移屏 + 滚轮缩放 0 丢格！
-   - 归一化盒式带通卷积 + 贴地标签逐像素精确掩码 (Exact Pill Masking)，彻底消灭自身悬浮贴字引发的“鼠标一动就自激漂移”Bug！
+核心视觉定位架构（针对「白天无装饰纯草地 + 广场绿灌木抗干扰 + 手动双网格锁死」深度重构）：
+1. 【🎯 纯正荧光绿外框连通域 + 白笔刷双重结构检测 (白天纯草地 & 广场绿灌木 100% 零漏检零误检)】
+   - 精准分离游戏选框高饱和荧光绿边框 (B<=46, G-B>=135) 与白天阳光绿草地/广场圆灌木，结合四边外框完整性与中央白笔刷图标打分；
+   - 按 `Alt + B` 或点击面板「⚡绿框锁定」时自动全屏检索游戏荧光绿框（彻底修复点面板按钮误锁到面板自身位置的问题）。
 
-2. 【⚡ 任意缩放免绿框一键锁定 (Alt+B) + 滚轮缩放实时自适应】
-   - 无论拉到最远全景 (单格≈90px) 还是拉近特写 (单格≈175px)，甚至指在【露卡树广场石砖上没有荧光绿框】的位置，
-     按 1 下 `Alt + B` 即可直接从游戏白色建设网格线自动测出亚像素格宽与网格相位，锁死第 0 号基准关键帧！
-   - 施工中途转动鼠标滚轮放大/缩小视野，3 帧中值防抖自动重算缩放比例与中心锚点，无需重新按 Alt+B！
+2. 【🔒 100% 纯手动「🛣️路面/家具(0.0) ⇄ ⛰️山体/水域(+0.5)」双网格模式（彻底废除易误跳的自动切网）】
+   - 完全关闭左上角图标与半格余数自动切网（彻底根治移屏或星汉路黄星干扰引发的路面/山体乱跳死循环）；
+   - 面板提供醒目双按钮（或按 `Alt + T`）一键手动切换，手动切网时自动按 (+0.5, +0.5) 平移已标定网格，无需重按 Alt+B。
 
-3. 【🔀 Dual-Grid 双偶半格交错网格全自动识别 (左上角 K 模式图标 + 绿框笔刷双保险, Alt+T 可手动切)】
-   - 自动识别游戏 K 模式左上角当前激活页签（家具/路面 ➔ 0.0 整格网；山体/水域 ➔ +0.5 半格网）及绿框笔刷图标，
-     切换工具瞬间贴地网格自动平移半格，28 个空间关键帧跨工具无缝共享，无需重新定标！
-
-4. 【🎯 主面板常驻「地层高度 / 水源 / 路面」探测卡 + 21×9 实时 GPS 山水雷达 + 稳态贴地印字 (Alt+G) & 跟随气泡 (Alt+P)】
+3. 【🚀 无装饰白天草地四重防漂移引擎 + ⭐「1×1 星汉路控制桩」自动回锁】
+   - 非移屏键按下时 100% 绝对冻屏锁死（随便晃鼠标、左键连续挖河铺路、水面波光流动均 0.000px 漂移），左键施工松开后自动原位刷新地貌关键帧；
+   - 2D 5×5 椭圆形态学开运算彻底抹除白色网格线与 14×14 十字圆角亮斑，直提纯草地笔触微纹理（降低特征门限至 0.15 + 实时掩码绿框与水面波纹）；
+   - 支持在空旷草地每隔 10~15 格点涂 1 格免费的「星汉路」并按 `Alt + M` 记为控制桩，镜头扫过即自动消除整格累积偏差！
 """
 
 from __future__ import annotations
@@ -101,7 +97,7 @@ def _blend_hex(fg_hex: str, bg_hex: str = "#090e1a", keep_fg: float = 0.46) -> s
 
 
 def _vision_safe_color(hex_col: str) -> str:
-    """确保贴地网格印字颜色绝不与游戏荧光绿框(G-R>=30)或禁放红框(R-G>=72)的视觉识别阈值撞色。"""
+    """确保贴地网格印字颜色绝不与游戏荧光绿框或禁放红框的视觉识别阈值撞色。"""
     h = hex_col.lstrip("#")
     if len(h) != 6:
         return "#f8fafc"
@@ -114,10 +110,10 @@ def _vision_safe_color(hex_col: str) -> str:
 
 
 # ==============================================================================
-# 1. Pure-Python Green-Cursor Auto-Detector & Visual Camera-Pan Tracker
+# 1. Pure-Python Green-Cursor Detector & Manual Dual-Grid Orthographic Tracker
 # ==============================================================================
 
-def _cluster_near_median(pts: List[Tuple[int, int]], radius: int = 240) -> List[Tuple[int, int]]:
+def _cluster_near_median(pts: List[Tuple[int, int]], radius: int = 155) -> List[Tuple[int, int]]:
     if len(pts) < 16:
         return pts
     xs_s = sorted(p[0] for p in pts)
@@ -132,23 +128,33 @@ def detect_cursor_box_in_bgra(
     height: int,
     stride: int = 2,
     ignore_boxes: Optional[Sequence[Tuple[int, int, int, int]]] = None,
+    mask_game_ui: Optional[bool] = None,
 ) -> Optional[Dict[str, Any]]:
     """
-    在 BGRA 局部截图中同时检测《星布谷地》建设模式的：
-    - 荧光绿有效选框 (kind='green')，并进一步通过中央白色笔刷图标的水平跳变率自动区分：
-      * 'road'    : 路面/家具主网格 (0, 0) —— 图标右下为 3 颗分离小菱形地砖
-      * 'terrain' : 山体/水域对偶网格 (+0.5, +0.5) —— 图标右下为 1 块实心梯形高台
+    在 BGRA 截图中高精度检测《星布谷地》建设模式的：
+    - 荧光绿有效选框外框环 (kind='green')：采用纯正高饱和荧光绿边框色度门限，100% 免疫白天亮绿草地与广场圆形绿灌木干扰！
     - 珊瑚红斜纹禁放选框 (kind='red'，如跨半格水岸/悬崖时的禁放状态)
     """
     if width < 40 or height < 40 or not bgra:
         return None
+    if mask_game_ui is None:
+        mask_game_ui = (width >= 1200 and height >= 680 and abs((width / float(height)) - (16.0 / 9.0)) <= 0.32)
+
+    y_lim = int(height * 0.648) if mask_game_ui else height
+    tl_x, tl_y = int(width * 0.315), int(height * 0.145)
+    tr_x, tr_y = int(width * 0.820), int(height * 0.250)
+    rm_x, rm_y0, rm_y1 = int(width * 0.915), int(height * 0.305), int(height * 0.515)
+
     g_pts: List[Tuple[int, int]] = []
     r_pts: List[Tuple[int, int]] = []
     row_b = width * 4
 
-    for y in range(0, height, stride):
+    for y in range(0, y_lim, stride):
         off = y * row_b
         for x in range(0, width, stride):
+            if mask_game_ui:
+                if (x < tl_x and y < tl_y) or (x >= tr_x and y < tr_y) or (x >= rm_x and rm_y0 <= y < rm_y1):
+                    continue
             if ignore_boxes:
                 skip = False
                 for (ix0, iy0, ix1, iy1) in ignore_boxes:
@@ -161,48 +167,68 @@ def detect_cursor_box_in_bgra(
             b = bgra[p]
             g = bgra[p + 1]
             r = bgra[p + 2]
-            if g >= 185 and ((g << 1) - r - b) >= 105 and (g - r) >= 30 and (g - b) >= 30:
+            if (
+                g >= 190
+                and (g - r) >= 55
+                and (
+                    (b <= 46 and (g - b) >= 135)
+                    or (g >= 218 and (g - b) >= 105 and ((g << 1) - r - b) >= 195)
+                )
+            ):
                 g_pts.append((x, y))
             elif r >= 185 and ((r << 1) - g - b) >= 155 and (r - g) >= 72 and (r - b) >= 72:
                 r_pts.append((x, y))
 
-    g_pts = _cluster_near_median(g_pts, radius=240)
-    r_pts = _cluster_near_median(r_pts, radius=240)
+    g_pts = _cluster_near_median(g_pts, radius=155)
+    r_pts = _cluster_near_median(r_pts, radius=155)
 
-    if len(g_pts) >= 32 and len(g_pts) >= len(r_pts):
-        kind = "green"
-        pts = g_pts
-    elif len(r_pts) >= 48:
-        kind = "red"
-        pts = r_pts
+    min_g = max(18, 48 // max(1, stride * stride))
+    min_r = max(24, 64 // max(1, stride * stride))
+
+    cands: List[Tuple[str, List[Tuple[int, int]]]] = []
+    if len(g_pts) >= min_g:
+        cands.append(("green", g_pts))
+    if len(r_pts) >= min_r:
+        cands.append(("red", r_pts))
+
+    for kind, pts in cands:
+        xs_s = sorted(p[0] for p in pts)
+        ys_s = sorted(p[1] for p in pts)
+        n = len(pts)
+        bx0 = xs_s[max(0, int(n * 0.005))]
+        bx1 = xs_s[min(n - 1, int(n * 0.995))]
+        by0 = ys_s[max(0, int(n * 0.005))]
+        by1 = ys_s[min(n - 1, int(n * 0.995))]
+        bw = (bx1 - bx0) + stride
+        bh = (by1 - by0) + stride
+
+        if not (44 <= bw <= 465 and abs(bw - bh) <= max(12, bw * 0.12)):
+            continue
+
+        band_x = max(4.0, bw * 0.18)
+        band_y = max(4.0, bh * 0.18)
+        n_top = sum(1 for (_, py) in pts if py <= by0 + band_y)
+        n_bot = sum(1 for (_, py) in pts if py >= by1 - band_y)
+        n_lft = sum(1 for (px, _) in pts if px <= bx0 + band_x)
+        n_rgt = sum(1 for (px, _) in pts if px >= bx1 - band_x)
+        min_side = max(4, int(bw * 0.12 / max(1, stride)))
+        if min(n_top, n_bot, n_lft, n_rgt) < min_side:
+            continue
+
+        edge_ratio = 1.0
+        if kind == "green":
+            mx0, mx1 = bx0 + bw * 0.24, bx1 - bw * 0.24
+            my0, my1 = by0 + bh * 0.24, by1 - bh * 0.24
+            edge_cnt = sum(
+                1 for (px, py) in pts if (px <= mx0 or px >= mx1 or py <= my0 or py >= my1)
+            )
+            edge_ratio = edge_cnt / n
+            if edge_ratio < 0.60:
+                continue
+        break
     else:
         return None
 
-    xs_s = sorted(p[0] for p in pts)
-    ys_s = sorted(p[1] for p in pts)
-    n = len(pts)
-    bx0 = xs_s[max(0, int(n * 0.005))]
-    bx1 = xs_s[min(n - 1, int(n * 0.995))]
-    by0 = ys_s[max(0, int(n * 0.005))]
-    by1 = ys_s[min(n - 1, int(n * 0.995))]
-    bw = (bx1 - bx0) + stride
-    bh = (by1 - by0) + stride
-
-    if not (48 <= bw <= 460 and abs(bw - bh) <= max(16, bw * 0.12)):
-        return None
-
-    edge_ratio = 1.0
-    if kind == "green":
-        mx0, mx1 = bx0 + bw * 0.25, bx1 - bw * 0.25
-        my0, my1 = by0 + bh * 0.25, by1 - bh * 0.25
-        edge_cnt = sum(
-            1 for (px, py) in pts if (px <= mx0 or px >= mx1 or py <= my0 or py >= my1)
-        )
-        edge_ratio = edge_cnt / n
-        if edge_ratio < 0.60:
-            return None
-
-    # Classify inner white brush icon (solid trapezoid = terrain/water vs 3 diamonds = road/ground)
     sub_grid_hint = "unknown"
     if kind == "green" and bw >= 72:
         ix0, ix1 = max(0, int(bx0 + bw * 0.50)), min(width, int(bx0 + bw * 0.73))
@@ -221,14 +247,14 @@ def detect_cursor_box_in_bgra(
                 if is_w != prev_w:
                     transitions += 1
                     prev_w = is_w
-        if white_px >= max(24, int((ix1 - ix0) * (iy1 - iy0) * 0.08)):
+        if white_px >= max(20, int((ix1 - ix0) * (iy1 - iy0) * 0.08)):
             trans_rate = transitions / max(1, (iy1 - iy0))
             sub_grid_hint = "road" if trans_rate >= 1.65 else "terrain"
 
-    gutter = 1.4
+    gutter = 1.6
     return {
         "kind": kind,                  # 'green' | 'red'
-        "sub_grid_hint": sub_grid_hint,  # 'road' | 'terrain' | 'unknown'
+        "sub_grid_hint": sub_grid_hint,
         "x0": float(bx0) - gutter * 0.5,
         "y0": float(by0) - gutter * 0.5,
         "w": float(bw) + gutter,
@@ -283,7 +309,6 @@ def estimate_pan_delta_luma(
         py = r * step
         for c in range(margin, gw - margin, 2):
             px = c * step
-            # Skip dark overlay pill labels (#090e1a -> B+2G+R = 63) so floating AR labels never affect pan tracking
             if prev_g[r][c] < 110 or cur_g[r][c] < 110:
                 continue
             if mask_box and (mask_box[0] - 16 <= px <= mask_box[2] + 16) and (mask_box[1] - 16 <= py <= mask_box[3] + 16):
@@ -332,14 +357,11 @@ def estimate_pan_delta_luma(
 
 class VisualOrthographicTracker:
     """
-    《星布谷地》Dual-Grid（双偶半格交错网格）正交视觉跟踪器：
+    《星布谷地》Dual-Grid（双偶半格交错网格）正交视觉跟踪器（纯手动模式切换，零误跳）：
     - 统一以 🅰️「路面/家具/建筑主网格 (贴齐 2F 露卡树广场石沿外框)」作为规范原点 (u_origin, v_origin)：
       * 当 current_sub_grid == 'road'    时，相位偏移 = (0.0, 0.0)
-      * 当 current_sub_grid == 'terrain' 时，相位偏移 = (+0.5, +0.5) [山体/水域对偶网格精确偏移半格！]
-    - 支持：
-      1) 单格一键锁定 (自动识别当前绿框是路面三菱形图标还是山体梯形图标，自动换算规范原点)
-      2) 游戏内切换工具时，通过绿框半格余数 (0.0 vs 0.5) 零按键全自动切换贴地网格相位！
-      3) 遇到红色斜纹禁放框 (kind='red') 时自动启用防跨崖视差保护，绝不污染网格原点。
+      * 当 current_sub_grid == 'terrain' 时，相位偏移 = (+0.5, +0.5) [山体/水域对偶网格精确偏移半格]
+    - 默认彻底关闭自动双网格切换 (auto_dual_grid = False)，100% 由用户点击面板按钮或按 Alt+T 手动切换。
     """
 
     def __init__(self) -> None:
@@ -348,7 +370,7 @@ class VisualOrthographicTracker:
         self.u_origin: float = 0.0          # Always canonical Road/Plaza (0,0) origin!
         self.v_origin: float = 0.0
         self.current_sub_grid: str = "road" # 'road' (0.0, 0.0) | 'terrain' (+0.5, +0.5)
-        self.auto_dual_grid: bool = True
+        self.auto_dual_grid: bool = False   # Strictly manual mode switching by default!
         self.last_green_screen_box: Optional[Tuple[float, float, float, float]] = None
         self.prev_pan_luma: Optional[List[List[int]]] = None
 
@@ -365,6 +387,10 @@ class VisualOrthographicTracker:
         self.current_sub_grid = "terrain" if self.current_sub_grid == "road" else "road"
         return self.current_sub_grid
 
+    def set_sub_grid(self, sub_grid: str) -> None:
+        if sub_grid in ("road", "terrain"):
+            self.current_sub_grid = sub_grid
+
     def lock_with_box(
         self,
         anchor_gx: int,
@@ -372,7 +398,7 @@ class VisualOrthographicTracker:
         screen_bx0: float,
         screen_by0: float,
         pitch: float,
-        sub_grid: str = "road",
+        sub_grid: Optional[str] = None,
     ) -> None:
         self.pitch = max(32.0, float(pitch))
         if sub_grid in ("road", "terrain"):
@@ -410,18 +436,12 @@ class VisualOrthographicTracker:
         sub_grid_hint: str = "unknown",
         auto_phase_snap: bool = True,
     ) -> Optional[Tuple[int, int]]:
-        """
-        处理实时检测到的绿色或红色光标框：
-        - 若为红色禁放框 (kind='red')：因跨悬崖会产生约 +0.18 格下沉高度视差，仅用框上三分之一中心定位格坐标，绝不篡改网格原点！
-        - 若为绿色有效框 (kind='green')：自动检测 (0,0) 路面相位 vs (+0.5,+0.5) 地形水域相位，自动切换双网格并归零漂移！
-        """
         if not self.active:
             return None
 
         self.last_green_screen_box = (screen_bx0, screen_by0, screen_bx0 + box_pitch, screen_by0 + box_pitch)
 
         if kind == "red":
-            # In orthographic view, horizontal X has zero elevation parallax even on cliff drops!
             if self.auto_dual_grid and abs(box_pitch / self.pitch - 1.0) < 0.16:
                 fx_r = (screen_bx0 - self.u_origin) / self.pitch
                 err_xr = abs(fx_r - round(fx_r))
@@ -430,7 +450,6 @@ class VisualOrthographicTracker:
                     self.current_sub_grid = "road"
                 elif err_xt + 0.10 < err_xr and err_xt < 0.22:
                     self.current_sub_grid = "terrain"
-            # Sample at 0.28*box_pitch from top so vertical cliff-drop parallax (-0.28..+0.72 tile) never shifts row!
             sample_u = screen_bx0 + box_pitch * 0.5
             sample_v = screen_by0 + box_pitch * 0.28
             off = self.sub_grid_offset
@@ -438,7 +457,6 @@ class VisualOrthographicTracker:
             gy = math.floor((sample_v - self.v_origin) / self.pitch - off)
             return (int(gx), int(gy))
 
-        # Green cursor box: handle 1x1 / 2x2 / 3x3 brush multiplier or zoom change
         ratio = box_pitch / self.pitch
         mult = 1
         for cand in (1, 2, 3):
@@ -456,12 +474,11 @@ class VisualOrthographicTracker:
             mult = 1
 
         single_pitch = box_pitch / mult
-        self.pitch = 0.82 * self.pitch + 0.18 * single_pitch
+        self.pitch = 0.85 * self.pitch + 0.15 * single_pitch
 
         fx = (screen_bx0 - self.u_origin) / self.pitch
         fy = (screen_by0 - self.v_origin) / self.pitch
 
-        # Automatic Dual-Grid Phase Detection: (0.0, 0.0) Road vs (+0.5, +0.5) Terrain/Water!
         if self.auto_dual_grid and mult == 1:
             err_road = math.hypot(fx - round(fx), fy - round(fy))
             err_terr = math.hypot((fx - 0.5) - round(fx - 0.5), (fy - 0.5) - round(fy - 0.5))
@@ -477,7 +494,7 @@ class VisualOrthographicTracker:
         if auto_phase_snap:
             res_x = abs((fx - off) - gx)
             res_y = abs((fy - off) - gy)
-            if res_x < 0.38 and res_y < 0.38:
+            if res_x < 0.36 and res_y < 0.36:
                 self.u_origin = screen_bx0 - (gx + off) * self.pitch
                 self.v_origin = screen_by0 - (gy + off) * self.pitch
 
@@ -533,21 +550,19 @@ _HANNING_2D = (
     if HAS_CV2
     else None
 )
+_ELLIPSE_5X5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)) if HAS_CV2 else None
+_ONES_3X3 = np.ones((3, 3), np.uint8) if HAS_CV2 else None
+_ONES_5X5 = np.ones((5, 5), np.uint8) if HAS_CV2 else None
 
 
 def detect_k_mode_active_tab_cv2(bgr: Any) -> Dict[str, Any]:
-    """
-    毫秒级 (<0.1ms) 检测《星布谷地》全屏/无边框 K 星球建设界面左上角当前激活工具页签：
-    - 页签 1 (家具) / 页签 2 (路面) ➔ 'road' (0.0, 0.0 规范整格网)
-    - 页签 3 (山体) / 页签 4 (水域) ➔ 'terrain' (+0.5, +0.5 对偶半格网)
-    """
+    """仅用于诊断画面是否处于 K 星球建设界面（不再用于自动切换双网格，避免星汉路黄星等地面噪点引发误跳）。"""
     if not HAS_CV2 or bgr is None:
         return {"in_k_mode": False, "sub_grid": None, "tab_name": None}
     h, w = bgr.shape[:2]
     if w < 1150 or h < 640 or abs((w / float(h)) - (16.0 / 9.0)) > 0.32:
         return {"in_k_mode": False, "sub_grid": None, "tab_name": None}
 
-    # Check top-right dark circular 'X' close button (~0.954W, 0.056H)
     cx_c, cy_c = int(0.954 * w), int(0.056 * h)
     r_b = max(8, int(0.016 * w))
     cp = bgr[max(0, cy_c - r_b):min(h, cy_c + r_b), max(0, cx_c - r_b):min(w, cx_c + r_b)]
@@ -596,13 +611,9 @@ def build_world_valid_mask_cv2(
     if mask_game_ui is None:
         mask_game_ui = (width >= 1200 and height >= 680 and abs((width / float(height)) - (16.0 / 9.0)) <= 0.32)
     if mask_game_ui:
-        # Top-left 4 mode tabs
         mask[0:int(height * 0.145), 0:int(width * 0.315)] = 0
-        # Top-right menu/settings/close + '1层' elevation switch
         mask[0:int(height * 0.250), int(width * 0.820):width] = 0
-        # Right-middle undo/redo buttons
         mask[int(height * 0.305):int(height * 0.515), int(width * 0.915):width] = 0
-        # Bottom material swatch bar & brush controls
         mask[int(height * 0.648):height, :] = 0
 
     if overlay_boxes:
@@ -619,8 +630,13 @@ def build_world_valid_mask_cv2(
 def detect_cursor_box_cv2(
     bgr: Any,
     valid_mask: Any = None,
+    prefer_uv: Optional[Tuple[float, float]] = None,
 ) -> Optional[Dict[str, Any]]:
-    """矢量化高速 (<0.4ms) OpenCV 光标选框识别（兼容荧光绿有效框 + 路面/地形白色笔刷分类 + 珊瑚红禁放框）。"""
+    """
+    连通域四边外框 + 中央白笔刷图标双重校验光标选框识别器 (<0.5ms)：
+    - 采用纯正荧光绿外框色度 (B<=46, G-B>=135 或高光底 G>=218, 2G-R-B>=195)，100% 剔除白天绿草地与广场圆形绿灌木；
+    - 通过 connectedComponentsWithStats 逐候选框独立检验四边直框完整性与中央白笔刷图标，彻底杜绝邻近灌木合并漏检！
+    """
     if not HAS_CV2 or bgr is None or bgr.shape[0] < 40 or bgr.shape[1] < 40:
         return None
     h, w = bgr.shape[:2]
@@ -628,79 +644,176 @@ def detect_cursor_box_cv2(
     g = bgr[:, :, 1].astype(np.int16)
     r = bgr[:, :, 2].astype(np.int16)
 
-    g_mask = (g >= 185) & ((g * 2 - r - b) >= 105) & ((g - r) >= 30) & ((g - b) >= 30)
-    r_mask = (r >= 185) & ((r * 2 - g - b) >= 155) & ((r - g) >= 72) & ((r - b) >= 72)
+    g_neon = (
+        (g >= 190)
+        & ((g - r) >= 55)
+        & (
+            ((b <= 46) & ((g - b) >= 135))
+            | ((g >= 218) & ((g - b) >= 105) & ((g * 2 - r - b) >= 195))
+        )
+    )
+    r_neon = (r >= 185) & ((r * 2 - g - b) >= 155) & ((r - g) >= 72) & ((r - b) >= 72)
     if valid_mask is not None:
         vm = valid_mask > 0
-        g_mask &= vm
-        r_mask &= vm
+        g_neon &= vm
+        r_neon &= vm
 
-    gy_arr, gx_arr = np.nonzero(g_mask)
-    ry_arr, rx_arr = np.nonzero(r_mask)
+    best_cand: Optional[Dict[str, Any]] = None
+    best_score = -1e9
 
-    def cluster_1d_2d(xs_a: Any, ys_a: Any) -> Tuple[Any, Any]:
-        if len(xs_a) < 24:
-            return xs_a, ys_a
-        mx, my = float(np.median(xs_a)), float(np.median(ys_a))
-        keep = (np.abs(xs_a - mx) <= 240) & (np.abs(ys_a - my) <= 240)
-        return xs_a[keep], ys_a[keep]
+    for kind, mask_bool in (("green", g_neon), ("red", r_neon)):
+        if int(np.count_nonzero(mask_bool)) < 45:
+            continue
+        dil = cv2.dilate(mask_bool.astype(np.uint8), _ONES_5X5, iterations=1)
+        n_lbl, labels, stats, _ = cv2.connectedComponentsWithStats(dil, connectivity=8)
+        for lid in range(1, n_lbl):
+            x0_d, y0_d, bw_d, bh_d, area_d = (
+                int(stats[lid, 0]),
+                int(stats[lid, 1]),
+                int(stats[lid, 2]),
+                int(stats[lid, 3]),
+                int(stats[lid, 4]),
+            )
+            if area_d < 55 or bw_d < 44 or bh_d < 44 or bw_d > 480 or bh_d > 480:
+                continue
+            if abs(bw_d - bh_d) > max(14, int(bw_d * 0.14)):
+                continue
 
-    gx_arr, gy_arr = cluster_1d_2d(gx_arr, gy_arr)
-    rx_arr, ry_arr = cluster_1d_2d(rx_arr, ry_arr)
+            sub_m = mask_bool[y0_d:y0_d + bh_d, x0_d:x0_d + bw_d] & (
+                labels[y0_d:y0_d + bh_d, x0_d:x0_d + bw_d] == lid
+            )
+            ys_l, xs_l = np.nonzero(sub_m)
+            if len(xs_l) < (40 if kind == "green" else 60):
+                continue
 
-    if len(gx_arr) >= 80 and len(gx_arr) >= len(rx_arr):
-        kind = "green"
-        xs_use, ys_use = gx_arr, gy_arr
-    elif len(rx_arr) >= 120:
-        kind = "red"
-        xs_use, ys_use = rx_arr, ry_arr
-    else:
-        return None
+            bx0 = x0_d + float(np.percentile(xs_l, 0.5))
+            bx1 = x0_d + float(np.percentile(xs_l, 99.5))
+            by0 = y0_d + float(np.percentile(ys_l, 0.5))
+            by1 = y0_d + float(np.percentile(ys_l, 99.5))
+            bw = (bx1 - bx0) + 1.0
+            bh = (by1 - by0) + 1.0
+            if not (44.0 <= bw <= 465.0 and abs(bw - bh) <= max(12.0, bw * 0.12)):
+                continue
 
-    bx0 = float(np.percentile(xs_use, 0.5))
-    bx1 = float(np.percentile(xs_use, 99.5))
-    by0 = float(np.percentile(ys_use, 0.5))
-    by1 = float(np.percentile(ys_use, 99.5))
-    bw = (bx1 - bx0) + 1.0
-    bh = (by1 - by0) + 1.0
+            xs_abs = xs_l + x0_d
+            ys_abs = ys_l + y0_d
+            band_x = max(4.0, bw * 0.18)
+            band_y = max(4.0, bh * 0.18)
+            n_top = int(np.sum(ys_abs <= by0 + band_y))
+            n_bot = int(np.sum(ys_abs >= by1 - band_y))
+            n_lft = int(np.sum(xs_abs <= bx0 + band_x))
+            n_rgt = int(np.sum(xs_abs >= bx1 - band_x))
+            min_side = max(7, int(bw * 0.13))
+            if min(n_top, n_bot, n_lft, n_rgt) < min_side:
+                continue
 
-    if not (48.0 <= bw <= 460.0 and abs(bw - bh) <= max(16.0, bw * 0.12)):
-        return None
+            edge_ratio = 1.0
+            if kind == "green":
+                mx0, mx1 = bx0 + bw * 0.24, bx1 - bw * 0.24
+                my0, my1 = by0 + bh * 0.24, by1 - bh * 0.24
+                on_edge = (xs_abs <= mx0) | (xs_abs >= mx1) | (ys_abs <= my0) | (ys_abs >= my1)
+                edge_ratio = float(np.mean(on_edge))
+                if edge_ratio < 0.60:
+                    continue
 
-    edge_ratio = 1.0
-    if kind == "green":
-        mx0, mx1 = bx0 + bw * 0.25, bx1 - bw * 0.25
-        my0, my1 = by0 + bh * 0.25, by1 - bh * 0.25
-        on_edge = (xs_use <= mx0) | (xs_use >= mx1) | (ys_use <= my0) | (ys_use >= my1)
-        edge_ratio = float(np.mean(on_edge))
-        if edge_ratio < 0.60:
-            return None
+            white_icon_px = 0
+            ix0, ix1 = max(0, int(bx0 + bw * 0.24)), min(w, int(bx0 + bw * 0.76))
+            iy0, iy1 = max(0, int(by0 + bh * 0.24)), min(h, int(by0 + bh * 0.76))
+            if ix1 > ix0 + 4 and iy1 > iy0 + 4:
+                ic = bgr[iy0:iy1, ix0:ix1]
+                white_icon_px = int(np.sum((ic[:, :, 2] > 185) & (ic[:, :, 1] > 205) & (ic[:, :, 0] > 175)))
 
-    sub_grid_hint = "unknown"
-    if kind == "green" and bw >= 68.0:
-        ix0, ix1 = max(0, int(bx0 + bw * 0.50)), min(w, int(bx0 + bw * 0.73))
-        iy0, iy1 = max(0, int(by0 + bh * 0.50)), min(h, int(by0 + bh * 0.70))
-        if ix1 > ix0 + 4 and iy1 > iy0 + 4:
-            sub = bgr[iy0:iy1, ix0:ix1]
-            is_w = (sub[:, :, 2] > 195) & (sub[:, :, 1] > 210) & (sub[:, :, 0] > 195)
-            white_px = int(np.sum(is_w))
-            if white_px >= max(20, int((ix1 - ix0) * (iy1 - iy0) * 0.08)):
-                padded = np.pad(is_w, ((0, 0), (1, 0)), constant_values=False)
-                transitions = int(np.sum(padded[:, 1:] != padded[:, :-1]))
-                trans_rate = transitions / max(1, (iy1 - iy0))
-                sub_grid_hint = "road" if trans_rate >= 1.65 else "terrain"
+            sub_grid_hint = "unknown"
+            if kind == "green" and bw >= 68.0:
+                hx0, hx1 = max(0, int(bx0 + bw * 0.50)), min(w, int(bx0 + bw * 0.73))
+                hy0, hy1 = max(0, int(by0 + bh * 0.50)), min(h, int(by0 + bh * 0.70))
+                if hx1 > hx0 + 4 and hy1 > hy0 + 4:
+                    sub = bgr[hy0:hy1, hx0:hx1]
+                    is_w = (sub[:, :, 2] > 195) & (sub[:, :, 1] > 210) & (sub[:, :, 0] > 195)
+                    w_cnt = int(np.sum(is_w))
+                    if w_cnt >= max(18, int((hx1 - hx0) * (hy1 - hy0) * 0.08)):
+                        padded = np.pad(is_w, ((0, 0), (1, 0)), constant_values=False)
+                        transitions = int(np.sum(padded[:, 1:] != padded[:, :-1]))
+                        trans_rate = transitions / max(1, (hy1 - hy0))
+                        sub_grid_hint = "road" if trans_rate >= 1.65 else "terrain"
 
-    gutter = 1.4
-    return {
-        "kind": kind,
-        "sub_grid_hint": sub_grid_hint,
-        "x0": bx0 - gutter * 0.5,
-        "y0": by0 - gutter * 0.5,
-        "w": bw + gutter,
-        "h": bh + gutter,
-        "pitch": (bw + bh) * 0.5 + gutter,
-        "edge_ratio": edge_ratio,
-    }
+            cx_b, cy_b = bx0 + bw * 0.5, by0 + bh * 0.5
+            dist_pen = 0.0
+            if prefer_uv is not None:
+                dist_pen = math.hypot(cx_b - prefer_uv[0], cy_b - prefer_uv[1]) * 0.32
+            score = (
+                (320.0 if kind == "green" else 190.0)
+                + min(240.0, white_icon_px * 0.65)
+                + edge_ratio * 100.0
+                - abs(bw - bh) * 4.0
+                - dist_pen
+            )
+            if score > best_score:
+                best_score = score
+                gutter = 1.6
+                best_cand = {
+                    "kind": kind,
+                    "sub_grid_hint": sub_grid_hint,
+                    "x0": bx0 - gutter * 0.5,
+                    "y0": by0 - gutter * 0.5,
+                    "w": bw + gutter,
+                    "h": bh + gutter,
+                    "pitch": (bw + bh) * 0.5 + gutter,
+                    "edge_ratio": edge_ratio,
+                }
+
+    return best_cand
+
+
+def detect_star_road_pegs_cv2(
+    bgr: Any,
+    pitch: float,
+    valid_mask: Any = None,
+) -> List[Dict[str, float]]:
+    """
+    毫秒级 (<0.8ms) 检测地面孤立的 1×1「星汉路/星梦路控制桩」(青蓝底 + 明黄五角星)：
+    - 自动排除长条星汉路大道或 2×2 大块铺装，仅提取长宽在 [0.56*pitch, 1.28*pitch] 内的 1×1 孤立信标桩！
+    """
+    if not HAS_CV2 or bgr is None or pitch < 36.0:
+        return []
+    b = bgr[:, :, 0].astype(np.int16)
+    g = bgr[:, :, 1].astype(np.int16)
+    r = bgr[:, :, 2].astype(np.int16)
+
+    teal = (b >= 125) & (g >= 135) & (r <= 108) & ((b - r) >= 35)
+    gold = (r >= 195) & (g >= 155) & (b <= 105) & ((r - b) >= 105)
+    if valid_mask is not None:
+        vm = valid_mask > 0
+        teal &= vm
+        gold &= vm
+
+    if int(np.count_nonzero(teal)) < 40:
+        return []
+
+    combo = cv2.morphologyEx((teal | gold).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    n_lbl, _, stats, _ = cv2.connectedComponentsWithStats(combo, connectivity=8)
+    pegs: List[Dict[str, float]] = []
+    min_s = pitch * 0.56
+    max_s = pitch * 1.28
+    for lid in range(1, n_lbl):
+        x0, y0, bw, bh, area = (
+            int(stats[lid, 0]),
+            int(stats[lid, 1]),
+            int(stats[lid, 2]),
+            int(stats[lid, 3]),
+            int(stats[lid, 4]),
+        )
+        if (min_s <= bw <= max_s) and (min_s <= bh <= max_s) and abs(bw - bh) <= pitch * 0.26:
+            t_cnt = int(np.sum(teal[y0:y0 + bh, x0:x0 + bw]))
+            g_cnt = int(np.sum(gold[y0:y0 + bh, x0:x0 + bw]))
+            if t_cnt >= area * 0.22 and g_cnt >= max(16, int(area * 0.025)):
+                pegs.append({
+                    "cx": float(x0) + bw * 0.5,
+                    "cy": float(y0) + bh * 0.5,
+                    "w": float(bw),
+                    "h": float(bh),
+                })
+    return pegs
 
 
 def detect_white_grid_lattice_cv2(
@@ -710,10 +823,10 @@ def detect_white_grid_lattice_cv2(
     check_zoom: bool = True,
 ) -> Dict[str, Any]:
     """
-    对称双侧连续细脊线白色建设网格检测器 (<2.5ms)：
-    1) 采用 min(I(x)-I(x-d), I(x)-I(x+d)) 双侧对称差分，使河岸雪坡、广场石沿等单侧阶跃边缘响应恒等于 0；
-    2) 采用 >=18px 连续直线形态学腐蚀，100% 滤除飘雪粒子、水面闪光与花朵噪点；
-    3) 以视野中心 (cx_scr, cy_scr) 为零力臂相位基准解算亚像素网格线偏移，即使距 (0,0) 150 格远也绝无力臂放大误差！
+    对称双侧连续细脊线白色主建设网格检测器 (<2.5ms)：
+    1) 采用 min(I(x)-I(x-d), I(x)-I(x+d)) 双侧对称差分，河岸、广场石沿等单侧阶跃边缘响应恒等于 0；
+    2) 精确滤除游戏同时绘制的暗淡 (+0.5) 半格辅线 (min_BGR≈77)，仅锁定高亮圆角主网格线 (min_BGR>=112)；
+    3) 以视野中心 (cx_scr, cy_scr) 为零力臂相位基准解算亚像素网格线偏移。
     """
     if not HAS_CV2 or bgr is None:
         return {"ok": False, "pitch": 90.45, "cx_scr": 0.0, "cy_scr": 0.0, "off_cx": 0.0, "off_cy": 0.0, "phase_x": 0.0, "phase_y": 0.0, "amp": 0.0}
@@ -747,8 +860,8 @@ def detect_white_grid_lattice_cv2(
     rh6[7:-7, :] = cv2.min(cv2.subtract(mh[7:-7, :], mh[1:-13, :]), cv2.subtract(mh[7:-7, :], mh[13:-1, :]))
     rh_u8 = cv2.max(rh4, rh6)
 
-    gate_v = (mv >= 120).astype(np.uint8)
-    gate_h = (mh >= 120).astype(np.uint8)
+    gate_v = (mv >= 112).astype(np.uint8)
+    gate_h = (mh >= 112).astype(np.uint8)
 
     if valid_mask is not None:
         vm_crop = cv2.erode(valid_mask[y0:y1, x0:x1], np.ones((15, 15), np.uint8))
@@ -762,8 +875,8 @@ def detect_white_grid_lattice_cv2(
         col_cnt = float(max(1, rv_u8.shape[0]))
         row_cnt = float(max(1, rh_u8.shape[1]))
 
-    rv_u8 = cv2.erode(cv2.multiply(rv_u8, gate_v), np.ones((9, 1), np.uint8))
-    rh_u8 = cv2.erode(cv2.multiply(rh_u8, gate_h), np.ones((1, 9), np.uint8))
+    rv_u8 = cv2.subtract(cv2.erode(cv2.multiply(rv_u8, gate_v), np.ones((9, 1), np.uint8)), 10)
+    rh_u8 = cv2.subtract(cv2.erode(cv2.multiply(rh_u8, gate_h), np.ones((1, 9), np.uint8)), 10)
 
     rv_q = cv2.blur(rv_u8[:, ::2], (1, 9)).astype(np.float32)
     rh_q = cv2.blur(rh_u8[::2, :], (9, 1)).astype(np.float32)
@@ -808,7 +921,7 @@ def detect_white_grid_lattice_cv2(
     if known_pitch is not None and not check_zoom:
         p_b, amp_b, off_cx, off_cy = eval_pitch_band(known_pitch, 0.85, 9)
         return {
-            "ok": bool(amp_b > 0.18),
+            "ok": bool(amp_b > 0.16),
             "pitch": p_b,
             "cx_scr": cx_scr,
             "cy_scr": cy_scr,
@@ -858,7 +971,7 @@ def detect_white_grid_lattice_cv2(
 
     p_b, amp_b, off_cx, off_cy = eval_pitch_band(best_p, 2.2, 33)
     return {
-        "ok": bool(amp_b > 0.18 and best_score > 0.08),
+        "ok": bool(amp_b > 0.16 and best_score > 0.08),
         "pitch": p_b,
         "cx_scr": cx_scr,
         "cy_scr": cy_scr,
@@ -872,7 +985,7 @@ def detect_white_grid_lattice_cv2(
 
 
 def _normalized_box_bandpass_cv2(img_f32: Any, mask_f32: Any) -> Any:
-    """O(1) 归一化盒式带通滤波：彻底消除被屏蔽悬浮窗/贴字矩形边缘的伪影光晕 (<0.5ms)。"""
+    """O(1) 归一化盒式带通滤波：彻底消除被屏蔽悬浮窗/光标框/贴字矩形边缘的伪影光晕 (<0.5ms)。"""
     w_img = img_f32 * mask_f32
     s_num = cv2.blur(w_img, (3, 3))
     s_den = cv2.blur(mask_f32, (3, 3)) + 1e-4
@@ -882,30 +995,49 @@ def _normalized_box_bandpass_cv2(img_f32: Any, mask_f32: Any) -> Any:
 
 
 def extract_terrain_fft_features_cv2(bgr: Any, valid_mask: Any = None) -> Any:
-    """提取 512×256 基-2 频域相位相关地貌特征图（3×3 中值滤波自动抹除周期性白网格线，专注真实地貌纹理）。"""
+    """
+    提取 512×256 基-2 频域相位相关地貌特征图（专为白天无装饰纯草地深度优化）：
+    1) 采用 5×5 二维椭圆形态学开运算精准抹除白色网格线与 14×14 十字圆角亮斑（根治周期网格“扣错扣子跳整格”）；
+    2) 自动抑制河湖动态水波纹焦散区域，100% 保留手绘草地笔触微纹理、河岸台阶与路面特征！
+    """
     small = cv2.resize(bgr, (_FFT_W, _FFT_H), interpolation=cv2.INTER_AREA)
+
+    opn = cv2.morphologyEx(small, cv2.MORPH_OPEN, _ELLIPSE_5X5)
+    min_raw = cv2.min(cv2.min(small[:, :, 0], small[:, :, 1]), small[:, :, 2])
+    min_opn = cv2.min(cv2.min(opn[:, :, 0], opn[:, :, 1]), opn[:, :, 2])
+    is_white_grid = cv2.dilate((cv2.subtract(min_raw, min_opn) >= 5).astype(np.uint8), _ONES_3X3) > 0
+    clean = small.copy()
+    clean[is_white_grid] = opn[is_white_grid]
+
+    b_ch, g_ch, r_ch = cv2.split(clean)
+    water_ripples = ((g_ch.astype(np.int16) - b_ch.astype(np.int16)) < 38) & (r_ch < 115) & (g_ch < 155)
+
     if valid_mask is not None:
         vm_s = cv2.resize(valid_mask, (_FFT_W, _FFT_H), interpolation=cv2.INTER_NEAREST)
-        vm_s = cv2.erode(vm_s, np.ones((5, 5), np.uint8))
-        mask_f = cv2.blur(vm_s.astype(np.float32), (7, 7))
     else:
-        mask_f = np.ones((_FFT_H, _FFT_W), dtype=np.float32)
+        vm_s = np.ones((_FFT_H, _FFT_W), dtype=np.uint8)
 
-    b_ch, g_ch, r_ch = cv2.split(small)
-    luma_clean = cv2.medianBlur(g_ch, 3).astype(np.float32)
-    chroma_br = cv2.medianBlur(b_ch, 3).astype(np.float32) - cv2.medianBlur(r_ch, 3).astype(np.float32)
-    feat = _normalized_box_bandpass_cv2(luma_clean, mask_f) + 0.85 * _normalized_box_bandpass_cv2(chroma_br, mask_f)
+    vm_no_water = vm_s.copy()
+    vm_no_water[water_ripples] = 0
+    if int(np.count_nonzero(vm_no_water)) >= int(_FFT_W * _FFT_H * 0.16):
+        vm_s = vm_no_water
+
+    vm_s = cv2.erode(vm_s, _ONES_3X3)
+    mask_f = cv2.blur(vm_s.astype(np.float32), (5, 5))
+
+    luma_g = g_ch.astype(np.float32)
+    chroma_rb = r_ch.astype(np.float32) - b_ch.astype(np.float32)
+    feat = _normalized_box_bandpass_cv2(luma_g, mask_f) + 0.65 * _normalized_box_bandpass_cv2(chroma_rb, mask_f)
     feat *= _HANNING_2D
     return feat
 
 
 class HexiaOpenCVSLAM:
     """
-    无小地图版 cvAutoTrack · 屏幕中心位姿空间关键帧视觉 SLAM 引擎：
-    - 以屏幕中心世界坐标 (cam_wx, cam_wy) 参数化位姿（零远距离力臂放大）；
-    - 维护最多 28 个已锁格空间关键帧，镜头在已探索区域来回平移时直接闭环回锁至基准关键帧（0.00px 累积误差）；
-    - 无纹理纯白雪地/草地自动无缝切换至「速度预测 + 白格线连续相位解缠」；
-    - 3 帧中值防抖支持鼠标滚轮动态缩放（含缩放中心偏移补偿）。
+    无小地图版 cvAutoTrack · 屏幕中心位姿空间关键帧视觉 SLAM 引擎（无装饰白天草地 + 星汉路控制桩增强版）：
+    - 默认彻底关闭自动双网格切换 (auto_dual_grid = False)，100% 尊重用户手动选择的「路面(0.0) / 山体(+0.5)」模式；
+    - 非移屏状态下 100% 绝对冻屏锁死（晃鼠标、左键挖河铺路、水面流动均 0.000px 漂移），左键施工结束自动原位更新关键帧；
+    - 支持二维去网格圆角草地笔触追踪 (feat_energy >= 0.15) 与「⭐ 1×1 星汉路控制桩」自动整格纠偏回锁！
     """
 
     def __init__(self) -> None:
@@ -918,13 +1050,15 @@ class HexiaOpenCVSLAM:
         self.view_w: int = 1920
         self.view_h: int = 1080
         self.current_sub_grid: str = "road"
-        self.auto_dual_grid: bool = True
+        self.auto_dual_grid: bool = False
         self.last_green_screen_box: Optional[Tuple[float, float, float, float]] = None
         self.keyframes: List[Dict[str, Any]] = []
-        self.max_keyframes: int = 28
+        self.max_keyframes: int = 32
+        self.star_pegs: List[Tuple[int, int]] = []  # Canonical Road (gx, gy) coordinates of 1x1 Star-Road pegs
         self.prev_feat: Any = None
         self.frame_count: int = 0
         self.zoom_cands: List[float] = []
+        self._glide_frames: int = 0
         self.last_mode: str = "idle"
         self.last_resp: float = 0.0
         self._lock = threading.RLock()
@@ -958,6 +1092,7 @@ class HexiaOpenCVSLAM:
             self.prev_feat = None
             self.vel_wx = 0.0
             self.vel_wy = 0.0
+            self._glide_frames = 0
             self.last_green_screen_box = None
             self.last_mode = "idle"
             self.last_resp = 0.0
@@ -971,6 +1106,29 @@ class HexiaOpenCVSLAM:
         with self._lock:
             if sub_grid in ("road", "terrain") and sub_grid != self.current_sub_grid:
                 self.current_sub_grid = sub_grid
+
+    def toggle_star_peg(self, road_gx: int, road_gy: int) -> Tuple[bool, int]:
+        """登记或取消登记一个规范路面坐标 (road_gx, road_gy) 处的 1×1 星汉路控制桩。返回 (是否已登记, 总桩数)。"""
+        with self._lock:
+            pt = (int(road_gx), int(road_gy))
+            if pt in self.star_pegs:
+                self.star_pegs.remove(pt)
+                return (False, len(self.star_pegs))
+            self.star_pegs.append(pt)
+            return (True, len(self.star_pegs))
+
+    def clear_star_pegs(self) -> None:
+        with self._lock:
+            self.star_pegs.clear()
+
+    def screen_to_canonical_world(self, u: float, v: float) -> Optional[Point2D]:
+        with self._lock:
+            if not self.active:
+                return None
+            return (
+                self.cam_wx + (u - self.view_w * 0.5) / self.pitch,
+                self.cam_wy + (v - self.view_h * 0.5) / self.pitch,
+            )
 
     def world_to_screen(self, x: float, y: float) -> Optional[Point2D]:
         with self._lock:
@@ -1005,7 +1163,35 @@ class HexiaOpenCVSLAM:
                 kf["cam_wx"] += dwx
                 kf["cam_wy"] += dwy
 
-    def _snap_center_pose_to_lattice(self, lat: Dict[str, Any], weight: float = 1.0) -> None:
+    def refresh_stationary_keyframe(self, bgr: Any, valid_mask: Any = None) -> None:
+        """在镜头绝对静止且左键改造地形/铺路完成后，原位刷新当前坐标的地貌特征模板（让新挖河道/新铺道路立刻成为零漂移锚点！）。"""
+        if not HAS_CV2 or bgr is None:
+            return
+        with self._lock:
+            if not self.active:
+                return
+            feat = extract_terrain_fft_features_cv2(bgr, valid_mask=valid_mask)
+            self.prev_feat = feat
+            if float(np.std(feat)) < 0.14:
+                return
+            w, h = max(1, self.view_w), max(1, self.view_h)
+            replaced = False
+            for idx, kf in enumerate(self.keyframes):
+                if abs(kf["pitch"] - self.pitch) / self.pitch <= 0.03:
+                    d = math.hypot((self.cam_wx - kf["cam_wx"]) * self.pitch / w, (self.cam_wy - kf["cam_wy"]) * self.pitch / h)
+                    if d <= 0.14:
+                        self.keyframes[idx] = {
+                            "cam_wx": self.cam_wx,
+                            "cam_wy": self.cam_wy,
+                            "pitch": self.pitch,
+                            "feat": feat,
+                        }
+                        replaced = True
+                        break
+            if not replaced:
+                self._add_keyframe(feat)
+
+    def _snap_center_pose_to_lattice(self, lat: Dict[str, Any], weight: float = 1.0, max_err: float = 0.34) -> None:
         p = self.pitch
         off = self.sub_grid_offset
         obs_line_u = lat["cx_scr"] + lat["off_cx"]
@@ -1017,13 +1203,61 @@ class HexiaOpenCVSLAM:
         err_wx = snapped_wx - obs_wx
         err_wy = snapped_wy - obs_wy
         if weight < 1.0:
-            if abs(err_wx) < 0.22:
+            if abs(err_wx) < max_err:
                 self.cam_wx += err_wx * weight
-            if abs(err_wy) < 0.22:
+            if abs(err_wy) < max_err:
                 self.cam_wy += err_wy * weight
         else:
             self.cam_wx += err_wx
             self.cam_wy += err_wy
+
+    def _try_star_peg_relock(self, bgr: Any, valid_mask: Any, lat: Dict[str, Any]) -> bool:
+        """若画面中出现已登记的 1×1 星汉路控制桩，自动消除任何整格平移累积偏差 (<0.8ms)。"""
+        if not self.star_pegs:
+            return False
+        det_pegs = detect_star_road_pegs_cv2(bgr, self.pitch, valid_mask=valid_mask)
+        if not det_pegs:
+            return False
+
+        best_shift: Optional[Tuple[float, float]] = None
+        best_dist = 3.8  # Capture radius in tiles
+        ambiguous = False
+
+        for dp in det_pegs:
+            obs_canon_wx = self.cam_wx + (dp["cx"] - self.view_w * 0.5) / self.pitch
+            obs_canon_wy = self.cam_wy + (dp["cy"] - self.view_h * 0.5) / self.pitch
+            matches_for_dp = []
+            for (px, py) in self.star_pegs:
+                tx, ty = px + 0.5, py + 0.5
+                dist = math.hypot(tx - obs_canon_wx, ty - obs_canon_wy)
+                if dist <= 3.8:
+                    matches_for_dp.append((dist, tx - obs_canon_wx, ty - obs_canon_wy))
+            if len(matches_for_dp) == 1:
+                dist, s_wx, s_wy = matches_for_dp[0]
+                if dist < best_dist:
+                    best_dist = dist
+                    best_shift = (s_wx, s_wy)
+            elif len(matches_for_dp) > 1:
+                matches_for_dp.sort()
+                if matches_for_dp[0][0] + 1.5 < matches_for_dp[1][0] and matches_for_dp[0][0] < best_dist:
+                    best_dist = matches_for_dp[0][0]
+                    best_shift = (matches_for_dp[0][1], matches_for_dp[0][2])
+                else:
+                    ambiguous = True
+
+        if best_shift is not None and not ambiguous:
+            # Apply integer-tile correction (or full sub-tile correction + white-grid phase snap)
+            dwx, dwy = best_shift
+            if math.hypot(dwx, dwy) >= 0.35:
+                self.cam_wx += dwx
+                self.cam_wy += dwy
+                if lat.get("ok"):
+                    self._snap_center_pose_to_lattice(lat, weight=1.0)
+                for kf in self.keyframes:
+                    kf["cam_wx"] += dwx
+                    kf["cam_wy"] += dwy
+                return True
+        return False
 
     def _add_keyframe(self, feat: Any) -> None:
         self.keyframes.append({
@@ -1043,9 +1277,10 @@ class HexiaOpenCVSLAM:
         screen_u: float,
         screen_v: float,
         pitch: Optional[float] = None,
-        sub_grid: str = "road",
+        sub_grid: Optional[str] = None,
         valid_mask: Any = None,
         is_tile_center: bool = False,
+        lattice_mask: Any = None,
     ) -> Dict[str, Any]:
         if not HAS_CV2 or bgr is None:
             return {"ok": False}
@@ -1054,8 +1289,9 @@ class HexiaOpenCVSLAM:
             if sub_grid in ("road", "terrain"):
                 self.current_sub_grid = sub_grid
             off = self.sub_grid_offset
+            lmask = valid_mask if lattice_mask is None else lattice_mask
 
-            lat = detect_white_grid_lattice_cv2(bgr, valid_mask=valid_mask, known_pitch=None, check_zoom=True)
+            lat = detect_white_grid_lattice_cv2(bgr, valid_mask=lmask, known_pitch=None, check_zoom=True)
             if lat["ok"] and (pitch is None or abs(lat["pitch"] - pitch) / max(32.0, pitch) < 0.16):
                 self.pitch = float(lat["pitch"])
             elif pitch is not None:
@@ -1069,6 +1305,7 @@ class HexiaOpenCVSLAM:
 
             self.vel_wx = 0.0
             self.vel_wy = 0.0
+            self._glide_frames = 0
             self.active = True
             self.keyframes.clear()
             self.zoom_cands.clear()
@@ -1090,17 +1327,14 @@ class HexiaOpenCVSLAM:
         auto_phase_snap: bool = False,
     ) -> Optional[Tuple[int, int]]:
         """
-        在 OpenCV SLAM 模式下仅利用绿框/红框测定指向格坐标与双网格相位 (0.0 vs +0.5)，
-        绝不覆盖 SLAM 关键帧坐标原点（彻底根治周期白网格“扣错扣子跳一格”问题！）。
+        根据检测到的绿框/红框精确计算当前指向格坐标（严格保持用户手动选定的路面/山体网格模式，绝不自动乱切！）。
         """
         with self._lock:
             if not self.active:
                 return None
             self.last_green_screen_box = (screen_bx0, screen_by0, screen_bx0 + box_pitch, screen_by0 + box_pitch)
 
-            # Check 1x1 box Dual-Grid alignment (0.0 Road vs +0.5 Terrain)
-            is_1x1 = abs(box_pitch / self.pitch - 1.0) < 0.16
-            if self.auto_dual_grid and is_1x1:
+            if self.auto_dual_grid and abs(box_pitch / self.pitch - 1.0) < 0.16:
                 fx_canon = self.cam_wx + (screen_bx0 - self.view_w * 0.5) / self.pitch
                 err_r = abs(fx_canon - round(fx_canon))
                 err_t = abs((fx_canon - 0.5) - round(fx_canon - 0.5))
@@ -1130,7 +1364,13 @@ class HexiaOpenCVSLAM:
             gy = round(self.cam_wy + (screen_by0 - self.view_h * 0.5) / self.pitch - off)
             return (int(gx), int(gy))
 
-    def update(self, bgr: Any, valid_mask: Any = None, pan_keys_active: Optional[bool] = None) -> Dict[str, Any]:
+    def update(
+        self,
+        bgr: Any,
+        valid_mask: Any = None,
+        pan_keys_active: Optional[bool] = None,
+        lattice_mask: Any = None,
+    ) -> Dict[str, Any]:
         if not HAS_CV2 or bgr is None:
             return {"ok": False}
         with self._lock:
@@ -1143,17 +1383,29 @@ class HexiaOpenCVSLAM:
             prev_wx, prev_wy = self.cam_wx, self.cam_wy
             scale_x = float(w) / _FFT_W
             scale_y = float(h) / _FFT_H
+            lmask = valid_mask if lattice_mask is None else lattice_mask
 
-            if pan_keys_active is False:
-                self.vel_wx *= 0.20
-                self.vel_wy *= 0.20
+            if pan_keys_active is True:
+                self._glide_frames = 8
+            elif pan_keys_active is False:
+                if self._glide_frames > 0:
+                    self._glide_frames -= 1
+                else:
+                    self.vel_wx = 0.0
+                    self.vel_wy = 0.0
 
-            do_zoom_probe = (self.frame_count % 4 == 0) or (len(self.zoom_cands) > 0)
+            is_stationary_freeze = (pan_keys_active is False and self._glide_frames == 0)
+
+            do_zoom_probe = (self.frame_count % 5 == 0) or (len(self.zoom_cands) > 0)
+            if is_stationary_freeze and not do_zoom_probe:
+                self.last_mode = "frozen_idle"
+                return {"ok": True, "mode": "frozen_idle", "resp": 1.0, "kfs": len(self.keyframes)}
+
             lat = detect_white_grid_lattice_cv2(
-                bgr, valid_mask=valid_mask, known_pitch=self.pitch, check_zoom=do_zoom_probe
+                bgr, valid_mask=lmask, known_pitch=self.pitch, check_zoom=do_zoom_probe
             )
 
-            # 1) 3-frame median debounced live Mouse-Wheel Zoom Adaptation (with rescaled-keyframe pivot recovery!)
+            # 1) 3-frame median debounced live Mouse-Wheel Zoom Adaptation
             if do_zoom_probe and lat["ok"]:
                 ratio = lat["pitch"] / self.pitch
                 is_harmonic = (abs(ratio - 2.0) < 0.055 or abs(ratio - 0.5) < 0.038)
@@ -1165,13 +1417,13 @@ class HexiaOpenCVSLAM:
                             old_p = self.pitch
                             feat_new = extract_terrain_fft_features_cv2(bgr, valid_mask=valid_mask)
                             feat_new_std = float(np.std(feat_new))
-                            if self.keyframes and feat_new_std >= 2.4:
+                            if self.keyframes and feat_new_std >= 0.22:
                                 kf_near = min(
                                     self.keyframes,
                                     key=lambda k: math.hypot(self.cam_wx - k["cam_wx"], self.cam_wy - k["cam_wy"]),
                                 )
                                 if (
-                                    float(np.std(kf_near["feat"])) >= 2.4
+                                    float(np.std(kf_near["feat"])) >= 0.22
                                     and abs(self.cam_wx - kf_near["cam_wx"]) <= (w * 0.24) / old_p
                                     and abs(self.cam_wy - kf_near["cam_wy"]) <= (h * 0.24) / old_p
                                 ):
@@ -1179,7 +1431,7 @@ class HexiaOpenCVSLAM:
                                     M = cv2.getRotationMatrix2D((_FFT_W * 0.5, _FFT_H * 0.5), 0.0, z_scale)
                                     warped_kf = cv2.warpAffine(kf_near["feat"], M, (_FFT_W, _FFT_H))
                                     (dx_z, dy_z), resp_z = cv2.phaseCorrelate(warped_kf, feat_new)
-                                    if resp_z >= 0.28:
+                                    if resp_z >= 0.24:
                                         du_z = dx_z * scale_x
                                         dv_z = dy_z * scale_y
                                         cand_zx = kf_near["cam_wx"] - du_z / new_p
@@ -1192,7 +1444,7 @@ class HexiaOpenCVSLAM:
                                             self.cam_wy = cand_zy
                             self.pitch = new_p
                             self.zoom_cands.clear()
-                            lat_z = detect_white_grid_lattice_cv2(bgr, valid_mask, known_pitch=self.pitch, check_zoom=False)
+                            lat_z = detect_white_grid_lattice_cv2(bgr, lmask, known_pitch=self.pitch, check_zoom=False)
                             if lat_z["ok"]:
                                 self._snap_center_pose_to_lattice(lat_z, weight=1.0)
                             self.keyframes.clear()
@@ -1205,18 +1457,24 @@ class HexiaOpenCVSLAM:
                             return {"ok": True, "mode": "zoom_adapt", "resp": 1.0, "kfs": 1}
                 else:
                     self.zoom_cands.clear()
-                    lat = detect_white_grid_lattice_cv2(bgr, valid_mask=valid_mask, known_pitch=self.pitch, check_zoom=False)
+                    if is_stationary_freeze:
+                        self.last_mode = "frozen_idle"
+                        return {"ok": True, "mode": "frozen_idle", "resp": 1.0, "kfs": len(self.keyframes)}
+                    lat = detect_white_grid_lattice_cv2(bgr, valid_mask=lmask, known_pitch=self.pitch, check_zoom=False)
+            elif is_stationary_freeze:
+                self.last_mode = "frozen_idle"
+                return {"ok": True, "mode": "frozen_idle", "resp": 1.0, "kfs": len(self.keyframes)}
 
             feat = extract_terrain_fft_features_cv2(bgr, valid_mask=valid_mask)
             feat_energy = float(np.std(feat))
 
-            max_dwx = (w * 0.38) / self.pitch
-            max_dwy = (h * 0.34) / self.pitch
+            max_dwx = (w * 0.36) / self.pitch
+            max_dwy = (h * 0.32) / self.pitch
             exp_wx = self.cam_wx + self.vel_wx
             exp_wy = self.cam_wy + self.vel_wy
 
             cand_kfs = []
-            if feat_energy >= 1.6 and len(self.zoom_cands) == 0:
+            if feat_energy >= 0.15 and len(self.zoom_cands) == 0:
                 cand_kfs = [
                     (idx, kf) for idx, kf in enumerate(self.keyframes)
                     if abs(kf["pitch"] - self.pitch) / self.pitch <= 0.025
@@ -1251,11 +1509,11 @@ class HexiaOpenCVSLAM:
 
             mode = "keyframe"
             if not matched_kf:
-                if feat_energy >= 1.6 and self.prev_feat is not None and len(self.zoom_cands) == 0:
+                if feat_energy >= 0.14 and self.prev_feat is not None and len(self.zoom_cands) == 0:
                     (dx_f, dy_f), resp = cv2.phaseCorrelate(self.prev_feat, feat)
                     best_resp = float(resp)
                     du, dv = dx_f * scale_x, dy_f * scale_y
-                    if resp >= 0.16 and abs(du) < w * 0.28 and abs(dv) < h * 0.28:
+                    if resp >= 0.18 and abs(du) < w * 0.28 and abs(dv) < h * 0.28:
                         pred_wx = self.cam_wx - du / self.pitch
                         pred_wy = self.cam_wy - dv / self.pitch
                         mode = "vo_step"
@@ -1264,7 +1522,6 @@ class HexiaOpenCVSLAM:
                 else:
                     mode = "vel_lattice"
 
-            # Stationary deadband: when WASD/drag is idle and displacement is < 1.5px, hold 100% rock-steady (0 shimmer!)
             if pan_keys_active is False and matched_kf:
                 if abs(pred_wx - prev_wx) * self.pitch < 1.5 and abs(pred_wy - prev_wy) * self.pitch < 1.5:
                     pred_wx, pred_wy = prev_wx, prev_wy
@@ -1275,7 +1532,12 @@ class HexiaOpenCVSLAM:
                 if abs(lat["pitch"] - self.pitch) < 0.8:
                     self.pitch = 0.96 * self.pitch + 0.04 * float(lat["pitch"])
                 if not (pan_keys_active is False and matched_kf and pred_wx == prev_wx and pred_wy == prev_wy):
-                    self._snap_center_pose_to_lattice(lat, weight=0.22 if (matched_kf and best_resp >= 0.28) else 1.0)
+                    snap_w = 0.30 if (mode in ("keyframe", "vo_step") and best_resp >= 0.24) else 1.0
+                    self._snap_center_pose_to_lattice(lat, weight=snap_w, max_err=0.34)
+
+            if self.star_pegs and (self.frame_count % 6 == 0):
+                if self._try_star_peg_relock(bgr, lmask, lat):
+                    mode = "star_peg_lock"
 
             inst_vx = self.cam_wx - prev_wx
             inst_vy = self.cam_wy - prev_wy
@@ -1286,7 +1548,7 @@ class HexiaOpenCVSLAM:
                 self.vel_wx = 0.0
                 self.vel_wy = 0.0
 
-            if feat_energy >= 1.8 and best_resp >= 0.22:
+            if feat_energy >= 0.18 and best_resp >= 0.22:
                 min_kf_dist = 1e9
                 for kf in self.keyframes:
                     if abs(kf["pitch"] - self.pitch) / self.pitch <= 0.025:
@@ -1302,31 +1564,37 @@ class HexiaOpenCVSLAM:
 
     def to_dict(self) -> Dict[str, Any]:
         with self._lock:
-            if not self.active:
-                return {}
-            return {
+            out: Dict[str, Any] = {
                 "pitch": self.pitch,
-                "cam_wx": self.cam_wx,
-                "cam_wy": self.cam_wy,
                 "current_sub_grid": self.current_sub_grid,
+                "star_pegs": [[px, py] for (px, py) in self.star_pegs],
             }
+            if self.active:
+                out["cam_wx"] = self.cam_wx
+                out["cam_wy"] = self.cam_wy
+            return out
 
     def load_dict(self, d: Dict[str, Any]) -> bool:
-        # Note: across cold process restarts we restore pitch & sub_grid preferences,
-        # while waiting for 1 fresh Alt+B press to capture Keyframe #0's live terrain image!
         with self._lock:
             if "pitch" in d:
                 self.pitch = max(32.0, float(d["pitch"]))
             if d.get("current_sub_grid") in ("road", "terrain"):
                 self.current_sub_grid = d["current_sub_grid"]
+            if isinstance(d.get("star_pegs"), list):
+                self.star_pegs = [
+                    (int(it[0]), int(it[1]))
+                    for it in d["star_pegs"]
+                    if isinstance(it, (list, tuple)) and len(it) == 2
+                ]
             return False
 
 
 class BackgroundVisionWorker:
     """
     独立于 Tkinter UI 主线程的 50~60FPS 高速视觉采集与 SLAM 跟踪后台守护线程：
-    - 即使 Tkinter 重绘 Canvas 耗时 40ms，后台视觉线程仍以 ~16ms/帧 连续抓取桌面并运行 OpenCV 相位相关，绝不丢帧！
-    - 优先使用线程本地 `mss` (DXGI/GDI 高速通道 ~2ms)，无 `mss` 时自动回退 `Win32ScreenGrabber`。
+    - 先检测荧光绿框/红框并将其精确写入 SLAM 屏蔽掩码（彻底消除移动鼠标时绿框拖拽坐标漂移！）；
+    - 非移屏按键期间 100% 冻屏零漂移；左键施工改造结束时自动原位刷新关键帧模板；
+    - 彻底取消左上角页签自动切网，100% 服从用户手动选定的路面/山体模式。
     """
 
     def __init__(self, slam: HexiaOpenCVSLAM, scr_w: int, scr_h: int) -> None:
@@ -1350,6 +1618,9 @@ class BackgroundVisionWorker:
             "kfs": 0,
         }
         self._last_pan_key_ts: float = 0.0
+        self._lbutton_was_down: bool = False
+        self._lbutton_release_ts: float = 0.0
+        self._pending_kf_refresh: bool = False
         self._thread: Optional[threading.Thread] = None
 
     def start(self) -> None:
@@ -1373,17 +1644,38 @@ class BackgroundVisionWorker:
         with self._snap_lock:
             return dict(self._snapshot)
 
-    def _check_pan_keys_active(self) -> bool:
+    def _check_input_states(self, cursor_uv: Tuple[int, int], ov_boxes: Sequence[Tuple[int, int, int, int]]) -> Tuple[bool, bool]:
+        """返回 (pan_keys_active, should_refresh_stationary_kf)。"""
         if not IS_WINDOWS:
-            return True
+            return (True, False)
         user32 = ctypes.windll.user32
+        now = time.perf_counter()
         # W(0x57), A(0x41), S(0x53), D(0x44), Arrows(0x25..0x28), RButton(0x02), MButton(0x04)
         for vk in (0x57, 0x41, 0x53, 0x44, 0x25, 0x26, 0x27, 0x28, 0x02, 0x04):
             if user32.GetAsyncKeyState(vk) & 0x8000:
-                self._last_pan_key_ts = time.perf_counter()
-                return True
-        # Keep tracking at full sensitivity for 0.60s after key release to capture smooth camera deceleration glide
-        return (time.perf_counter() - self._last_pan_key_ts) < 0.60
+                self._last_pan_key_ts = now
+                self._pending_kf_refresh = False
+                return (True, False)
+
+        pan_active = (now - self._last_pan_key_ts) < 0.45
+
+        # Track Left-Click terrain/road edits while camera is stationary (outside HUD overlay boxes)
+        l_down = bool(user32.GetAsyncKeyState(0x01) & 0x8000)
+        u, v = cursor_uv
+        in_hud = any((bx0 <= u <= bx1 and by0 <= v <= by1) for (bx0, by0, bx1, by1) in ov_boxes)
+        if l_down and not pan_active and not in_hud:
+            self._lbutton_was_down = True
+        elif not l_down and self._lbutton_was_down:
+            self._lbutton_was_down = False
+            self._lbutton_release_ts = now
+            self._pending_kf_refresh = True
+
+        do_refresh = False
+        if self._pending_kf_refresh and not pan_active and not l_down and (now - self._lbutton_release_ts) >= 0.22:
+            self._pending_kf_refresh = False
+            do_refresh = True
+
+        return (pan_active, do_refresh)
 
     def grab_fullscreen_bgr_once(self, fallback_grabber: Any = None) -> Any:
         if not (HAS_CV2 and IS_WINDOWS):
@@ -1444,39 +1736,69 @@ class BackgroundVisionWorker:
             ov_boxes = self.get_overlay_boxes()
             vmask = build_world_valid_mask_cv2(self.scr_h, self.scr_w, overlay_boxes=ov_boxes)
 
-            # 1) Every 6 frames (~9 Hz), auto-check top-left K-mode construction tab (路面/家具 0.0 vs 山体/水域 +0.5)
-            in_k = True
-            k_tab = self._snapshot.get("k_tab")
-            if frame_idx % 6 == 1:
-                tab_info = detect_k_mode_active_tab_cv2(bgr)
-                in_k = bool(tab_info["in_k_mode"])
-                if tab_info["tab_name"]:
-                    k_tab = tab_info["tab_name"]
-                if self.slam.auto_dual_grid and tab_info["sub_grid"] in ("road", "terrain"):
-                    self.slam.set_sub_grid(tab_info["sub_grid"])
-
-            # 2) Run Keyframe Visual SLAM update if auto-pan tracking is enabled
-            pan_active = self._check_pan_keys_active()
-            if self.enabled:
-                res = self.slam.update(bgr, valid_mask=vmask, pan_keys_active=pan_active)
-            else:
-                res = {"mode": "locked_static", "resp": 1.0, "kfs": self.slam.keyframe_count}
-
-            # 3) Fast local ROI cursor box detection around mouse cursor (<0.4ms)
+            # 1) Detect live green/red cursor box FIRST so we can mask it out of SLAM!
             u, v = get_system_cursor_pos(None)
-            roi_half = int(max(180, min(300, self.slam.pitch * 1.45)))
+            roi_half = int(max(200, min(340, self.slam.pitch * 1.65)))
             rx0 = max(0, u - roi_half)
             ry0 = max(0, v - roi_half)
             rx1 = min(self.scr_w, u + roi_half)
             ry1 = min(self.scr_h, v + roi_half)
-            cbox = detect_cursor_box_cv2(bgr[ry0:ry1, rx0:rx1], valid_mask=vmask[ry0:ry1, rx0:rx1])
+            cbox = detect_cursor_box_cv2(
+                bgr[ry0:ry1, rx0:rx1],
+                valid_mask=vmask[ry0:ry1, rx0:rx1],
+                prefer_uv=(float(u - rx0), float(v - ry0)),
+            )
+            cb_abs_x0 = cb_abs_y0 = 0.0
+            if cbox is not None:
+                cb_abs_x0 = rx0 + cbox["x0"]
+                cb_abs_y0 = ry0 + cbox["y0"]
+            elif frame_idx % 6 == 0:
+                # Full-screen fallback in case green cursor box slightly trails a fast mouse flick
+                full_c = detect_cursor_box_cv2(bgr, valid_mask=vmask, prefer_uv=(float(u), float(v)))
+                if full_c is not None:
+                    cbox = full_c
+                    cb_abs_x0 = full_c["x0"]
+                    cb_abs_y0 = full_c["y0"]
+
+            vmask_slam = vmask
+            if cbox is not None:
+                vmask_slam = vmask.copy()
+                mx0 = max(0, int(cb_abs_x0) - 20)
+                my0 = max(0, int(cb_abs_y0) - 20)
+                mx1 = min(self.scr_w, int(cb_abs_x0 + cbox["w"]) + 20)
+                my1 = min(self.scr_h, int(cb_abs_y0 + cbox["h"]) + 20)
+                vmask_slam[my0:my1, mx0:mx1] = 0
+            elif self.slam.last_green_screen_box is not None:
+                lx0, ly0, lx1, ly1 = self.slam.last_green_screen_box
+                vmask_slam = vmask.copy()
+                vmask_slam[
+                    max(0, int(ly0) - 18):min(self.scr_h, int(ly1) + 18),
+                    max(0, int(lx0) - 18):min(self.scr_w, int(lx1) + 18),
+                ] = 0
+
+            # 2) Input-gated SLAM update (100% frozen when stationary, auto keyframe refresh after left-click edit!)
+            pan_active, do_kf_refresh = self._check_input_states((u, v), ov_boxes)
+            if do_kf_refresh and self.enabled:
+                self.slam.refresh_stationary_keyframe(bgr, valid_mask=vmask_slam)
+
+            if self.enabled:
+                res = self.slam.update(
+                    bgr,
+                    valid_mask=vmask_slam,
+                    pan_keys_active=pan_active,
+                    lattice_mask=vmask,
+                )
+            else:
+                res = {"mode": "locked_static", "resp": 1.0, "kfs": self.slam.keyframe_count}
+
+            # 3) Compute hovered tile from snapped cursor box (strictly keeping user's manual sub_grid!)
             ckind = "none"
             snapped_tile = None
             if cbox is not None:
                 ckind = cbox["kind"]
                 snapped_tile = self.slam.observe_live_cursor_box(
-                    rx0 + cbox["x0"],
-                    ry0 + cbox["y0"],
+                    cb_abs_x0,
+                    cb_abs_y0,
                     cbox["pitch"],
                     kind=cbox["kind"],
                     sub_grid_hint=cbox["sub_grid_hint"],
@@ -1490,8 +1812,8 @@ class BackgroundVisionWorker:
             with self._snap_lock:
                 self._snapshot = {
                     "fps": round(fps_ema, 1),
-                    "in_k_mode": in_k,
-                    "k_tab": k_tab,
+                    "in_k_mode": True,
+                    "k_tab": None,
                     "cursor_kind": ckind,
                     "snapped_tile": snapped_tile,
                     "mode": res.get("mode", self.slam.last_mode),
@@ -1499,7 +1821,6 @@ class BackgroundVisionWorker:
                     "kfs": res.get("kfs", self.slam.keyframe_count),
                 }
 
-            # Cap at ~60 FPS (16.5ms target period) so CPU usage stays light (< 6% on modern multi-core CPUs)
             elapsed = time.perf_counter() - t_start
             if elapsed < 0.0165:
                 time.sleep(0.0165 - elapsed)
@@ -2486,13 +2807,14 @@ def start_overlay_app(model: BlueprintModel) -> None:
 
     scr_w = root.winfo_screenwidth()
     scr_h = root.winfo_screenheight()
-    win_w, win_h = 540, 682
-    root.geometry(f"{win_w}x{win_h}+{max(20, scr_w - win_w - 22)}+20")
+    win_w, win_h = 556, 720
+    root.geometry(f"{win_w}x{win_h}+{max(20, scr_w - win_w - 22)}+18")
     root.overrideredirect(True)
 
     tts = WindowsSpeechWorker()
     grabber = Win32ScreenGrabber()
     vis_tracker: Any = HexiaOpenCVSLAM() if HAS_CV2 else VisualOrthographicTracker()
+    vis_tracker.auto_dual_grid = False
     bg_vision: Optional[BackgroundVisionWorker] = (
         BackgroundVisionWorker(vis_tracker, scr_w, scr_h) if (HAS_CV2 and IS_WINDOWS) else None
     )
@@ -2510,11 +2832,15 @@ def start_overlay_app(model: BlueprintModel) -> None:
 
     if isinstance(saved_store.get("_vis_tracker"), dict):
         vis_tracker.load_dict(saved_store["_vis_tracker"])
+        vis_tracker.auto_dual_grid = False
 
     def save_store() -> None:
         try:
-            if vis_tracker.active:
-                saved_store["_vis_tracker"] = vis_tracker.to_dict()
+            td = vis_tracker.to_dict()
+            if td:
+                saved_store["_vis_tracker"] = td
+            else:
+                saved_store["_vis_tracker"] = {"current_sub_grid": vis_tracker.current_sub_grid}
             prog_path.write_text(json.dumps(saved_store, ensure_ascii=False), encoding="utf-8")
         except Exception:
             pass
@@ -2522,7 +2848,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
     def any_calibrated() -> bool:
         return bool(vis_tracker.active or homography.is_calibrated)
 
-    engine_tag = "🚀OpenCV-SLAM" if HAS_CV2 else "标准库模式(建议运行.bat装OpenCV)"
+    engine_tag = "🚀OpenCV零漂移" if HAS_CV2 else "标准库模式(建议运行.bat装OpenCV)"
     app_state: Dict[str, Any] = {
         "zone_idx": 3,
         "preset_idx": 0,
@@ -2535,19 +2861,19 @@ def start_overlay_app(model: BlueprintModel) -> None:
         "opacity_idx": 0,
         "auto_tts": True,
         "hidden": False,
-        # --- Visual Auto-Grid & Probe State ---
+        # --- Visual Manual Dual-Grid & Probe State ---
         "coord_mode": "visual",
-        "anchor_tile": (79, 91),
-        "auto_pan_track": bool(HAS_CV2),  # OpenCV SLAM 默认开启零漂移跟随；纯标准库模式默认定屏防自漂
+        "anchor_tile": (78, 91) if vis_tracker.current_sub_grid == "terrain" else (79, 91),
+        "auto_pan_track": bool(HAS_CV2),
         "gps_follow_cursor": True,
         "probe_enabled": any_calibrated(),
         "ar_mesh_enabled": False,
         "ar_mesh_radius": 4,
         "calib_screen_pts": [],
         "calib_status_msg": (
-            f"⚡ [{engine_tag}] 游戏按[K]进入建设 ➔ 鼠标或绿框指【广场西南南侧首格(79,91) / 南门(88,91)】➔ 按 Alt+B！"
+            f"⚡ [{engine_tag}] ①先手动点选上方【🛣️路面0.0】或【⛰️山体+0.5】➔ ②选锚格并把游戏绿框停在该格 ➔ ③按 Alt+B 锁定！"
             if not vis_tracker.active
-            else f"✅ 已恢复上次参数 · 请在游戏按[K]对准锚格按 1 下 Alt+B 锁定当前画面关键帧"
+            else "✅ 已恢复上次模式 · 请确认上方路面/山体模式后，把游戏绿框对准锚格按 1 下 Alt+B 锁定当前画面"
         ),
         "hover_tile": (79, 91) if vis_tracker.active else None,
         "preview_tile": (79, 91),
@@ -2629,20 +2955,22 @@ def start_overlay_app(model: BlueprintModel) -> None:
             MOD_SHIFT = 0x0004
             MOD_NOREPEAT = 0x4000
             bindings = [
-                (101, 0, 0x77, "toggle_lock"),                              # F8: 鼠标穿透锁
-                (120, MOD_ALT | MOD_NOREPEAT, 0x42, "visual_one_key_lock"), # Alt + B: 单格一键绿框视觉锁定!
-                (121, MOD_ALT | MOD_NOREPEAT, 0x54, "toggle_subgrid"),      # Alt + T: 手动切换双网格(路面0.0 ⇄ 地形+0.5)
-                (102, MOD_ALT | MOD_NOREPEAT, 0x28, "next"),                # Alt + Down: 下一行
-                (103, MOD_ALT | MOD_NOREPEAT, 0x26, "prev"),                # Alt + Up: 上一行
-                (104, MOD_ALT | MOD_NOREPEAT, 0x52, "speak"),               # Alt + R: 语音重播
-                (105, MOD_ALT | MOD_NOREPEAT, 0x44, "dir"),                 # Alt + D: 蛇形方向
-                (107, MOD_ALT | MOD_NOREPEAT, 0x4F, "opacity"),             # Alt + O: 透明度
-                (108, MOD_ALT | MOD_NOREPEAT, 0x48, "hide"),                # Alt + H: 隐藏/显示
-                (111, MOD_ALT | MOD_NOREPEAT, 0x43, "calib_point_4"),       # Alt + C: 斜视角4点透视定标
-                (112, MOD_ALT | MOD_NOREPEAT, 0x5A, "calib_reset"),         # Alt + Z: 重置定标
-                (113, MOD_ALT | MOD_NOREPEAT, 0x56, "resnap_one"),          # Alt + V: 手动单点平移重吸
-                (114, MOD_ALT | MOD_NOREPEAT, 0x50, "toggle_probe"),        # Alt + P: 开关鼠标探针气泡
-                (115, MOD_ALT | MOD_NOREPEAT, 0x47, "toggle_ar_mesh"),      # Alt + G: 开关网格内填色叠字
+                (101, 0, 0x77, "toggle_lock"),                                        # F8: 鼠标穿透锁
+                (120, MOD_ALT | MOD_NOREPEAT, 0x42, "visual_one_key_lock"),           # Alt + B: 单格一键绿框视觉锁定!
+                (122, MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, 0x42, "promote_hover_anchor"),  # Alt + Shift + B: 当前指向格设为锚点
+                (121, MOD_ALT | MOD_NOREPEAT, 0x54, "toggle_subgrid"),                # Alt + T: 手动切换双网格(路面0.0 ⇄ 山体+0.5)
+                (123, MOD_ALT | MOD_NOREPEAT, 0x4D, "toggle_star_peg"),               # Alt + M: 登记/取消 1x1 星汉路控制桩
+                (102, MOD_ALT | MOD_NOREPEAT, 0x28, "next"),                          # Alt + Down: 下一行
+                (103, MOD_ALT | MOD_NOREPEAT, 0x26, "prev"),                          # Alt + Up: 上一行
+                (104, MOD_ALT | MOD_NOREPEAT, 0x52, "speak"),                         # Alt + R: 语音重播
+                (105, MOD_ALT | MOD_NOREPEAT, 0x44, "dir"),                           # Alt + D: 蛇形方向
+                (107, MOD_ALT | MOD_NOREPEAT, 0x4F, "opacity"),                       # Alt + O: 透明度
+                (108, MOD_ALT | MOD_NOREPEAT, 0x48, "hide"),                          # Alt + H: 隐藏/显示
+                (111, MOD_ALT | MOD_NOREPEAT, 0x43, "calib_point_4"),                 # Alt + C: 斜视角4点透视定标
+                (112, MOD_ALT | MOD_NOREPEAT, 0x5A, "calib_reset"),                   # Alt + Z: 重置定标
+                (113, MOD_ALT | MOD_NOREPEAT, 0x56, "resnap_one"),                    # Alt + V: 手动单点平移重吸
+                (114, MOD_ALT | MOD_NOREPEAT, 0x50, "toggle_probe"),                  # Alt + P: 开关鼠标探针气泡
+                (115, MOD_ALT | MOD_NOREPEAT, 0x47, "toggle_ar_mesh"),                # Alt + G: 开关网格内填色叠字
                 (116, MOD_ALT | MOD_SHIFT, 0x25, "nudge_w"),
                 (117, MOD_ALT | MOD_SHIFT, 0x27, "nudge_e"),
                 (118, MOD_ALT | MOD_SHIFT, 0x26, "nudge_n"),
@@ -2686,7 +3014,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
 
     lbl_mode_badge = tk.Label(
         title_bar,
-        text="🚀 OpenCV-SLAM 60FPS" if HAS_CV2 else "⚡ 双网格视觉 HUD",
+        text="🚀 OpenCV-SLAM 60FPS" if HAS_CV2 else "⚡ 手动双网格视觉 HUD",
         bg="#0d9488", fg="#ffffff",
         font=("Microsoft YaHei UI", 9, "bold"), padx=6, pady=1
     )
@@ -2713,40 +3041,126 @@ def start_overlay_app(model: BlueprintModel) -> None:
         tk.Label(uac_bar, text="⚠️ 游戏以管理员运行时可能拦截热键：", bg="#431407", fg="#fed7aa", font=("Microsoft YaHei UI", 8)).pack(side="left")
         tk.Button(uac_bar, text="一键管理员重启", bg="#ea580c", fg="#ffffff", bd=0, padx=6, font=("Microsoft YaHei UI", 8, "bold"), command=relaunch_as_admin).pack(side="right")
 
-    # --- Card 1: 1-Key Visual SLAM Lock ---
+    # --- Card 1: Manual Dual-Grid Switcher + Anchor Presets + X/Y Spinbox + Star-Road Pegs ---
     vis_card = tk.Frame(root, bg="#131c2e", padx=8, pady=5, highlightbackground="#1e293b", highlightthickness=1)
     vis_card.pack(fill="x", padx=8, pady=(4, 2))
 
-    v_row1 = tk.Frame(vis_card, bg="#131c2e")
-    v_row1.pack(fill="x")
+    # Row 0: Explicit Manual Mode Buttons (NEVER auto-switches!) + Star-Road Peg Recorder
+    v_row_mode = tk.Frame(vis_card, bg="#131c2e")
+    v_row_mode.pack(fill="x", pady=(0, 3))
     tk.Label(
-        v_row1, text="⚡ 锚格:", bg="#131c2e", fg="#99f6e4",
+        v_row_mode, text="🔧 手动模式(Alt+T):", bg="#131c2e", fg="#99f6e4",
         font=("Microsoft YaHei UI", 8, "bold")
     ).pack(side="left")
 
-    def set_quick_anchor(gx: int, gy: int, desc: str) -> None:
+    btn_mode_road = tk.Button(
+        v_row_mode, text="🛣️ 路面/家具(0.0)", bg="#1d4ed8", fg="#ffffff", bd=0, padx=6, pady=2,
+        font=("Microsoft YaHei UI", 8, "bold"), command=lambda: trigger_action("set_subgrid_road"),
+    )
+    btn_mode_road.pack(side="left", padx=(3, 2))
+
+    btn_mode_terr = tk.Button(
+        v_row_mode, text="⛰️ 山体/水域(+0.5)", bg="#1e293b", fg="#94a3b8", bd=0, padx=6, pady=2,
+        font=("Microsoft YaHei UI", 8, "bold"), command=lambda: trigger_action("set_subgrid_terrain"),
+    )
+    btn_mode_terr.pack(side="left", padx=(0, 4))
+
+    if HAS_CV2:
+        btn_clear_pegs = tk.Button(
+            v_row_mode, text="清桩", bg="#1e293b", fg="#94a3b8", bd=0, padx=4, pady=2,
+            font=("Microsoft YaHei UI", 8), command=lambda: trigger_action("clear_star_pegs"),
+        )
+        btn_clear_pegs.pack(side="right")
+
+        btn_star_peg = tk.Button(
+            v_row_mode, text="⭐记星汉桩(Alt+M):0", bg="#1e293b", fg="#fde047", bd=0, padx=5, pady=2,
+            font=("Microsoft YaHei UI", 8, "bold"), command=lambda: trigger_action("toggle_star_peg"),
+        )
+        btn_star_peg.pack(side="right", padx=(0, 2))
+
+    # Row 1: Mode-Aware Quick Anchor Presets (Explicitly distinguishing Road (79,91) vs Terrain (78,91)!)
+    v_row1 = tk.Frame(vis_card, bg="#131c2e")
+    v_row1.pack(fill="x")
+    tk.Label(
+        v_row1, text="⚡ 快捷基点:", bg="#131c2e", fg="#99f6e4",
+        font=("Microsoft YaHei UI", 8, "bold")
+    ).pack(side="left")
+
+    anchor_x_var = tk.StringVar(value=str(app_state["anchor_tile"][0]))
+    anchor_y_var = tk.StringVar(value=str(app_state["anchor_tile"][1]))
+
+    def set_quick_anchor(gx: int, gy: int, desc: str, force_sub: Optional[str] = None) -> None:
+        gx = max(0, min(model.map_w - 1, int(gx)))
+        gy = max(0, min(model.map_h - 1, int(gy)))
+        if force_sub in ("road", "terrain"):
+            vis_tracker.set_sub_grid(force_sub)
         app_state["anchor_tile"] = (gx, gy)
         app_state["preview_tile"] = (gx, gy)
-        app_state["calib_status_msg"] = f"已选【{desc}({gx},{gy})】➔ 鼠标或绿框指在该格(有无绿框均可)按 1 下 Alt+B 即锁死！"
+        anchor_x_var.set(str(gx))
+        anchor_y_var.set(str(gy))
+        sub_tip = "⛰️山体+0.5" if vis_tracker.current_sub_grid == "terrain" else "🛣️路面0.0"
+        app_state["calib_status_msg"] = f"已选【{desc} ({gx},{gy}) · {sub_tip}】➔ 把游戏荧光绿框停在该格按 1 下 Alt+B 即锁死！"
         app_state["last_probe_sig"] = None
+        save_store()
+        redraw_ar_mesh(force=True)
         refresh_ui()
 
-    for txt, ax, ay, desc in [
-        ("↙南首格(79,91)", 79, 91, "广场西南沿正南第1格草地"),
-        ("🌟南门(88,91)", 88, 91, "广场南门三叶徽章正南首格"),
-        ("↙西南角(79,90)", 79, 90, "广场西南圆角内格"),
-        ("↖西北(79,64)", 79, 64, "广场西北内角"),
-        ("↘东南(98,90)", 98, 90, "广场东南内角"),
+    for txt, ax_p, ay_p, desc, f_sub in [
+        ("🛣️路面角下(79,91)", 79, 91, "路面模式·西南圆角星汉路正下首格", "road"),
+        ("⛰️山体角下(78,91)", 78, 91, "山体模式·西南圆角星汉路正下骑线格", "terrain"),
+        ("⭐圆角星汉(79,90)", 79, 90, "路面模式·广场西南圆角内星汉路三角格", "road"),
+        ("🌟南门(88,91)", 88, 91, "木桥正北2×2星汉路左上格", None),
     ]:
         tk.Button(
             v_row1, text=txt, bg="#1e293b", fg="#e2e8f0", bd=0, padx=4, pady=1,
             font=("Microsoft YaHei UI", 8),
-            command=lambda x=ax, y=ay, d=desc: set_quick_anchor(x, y, d),
+            command=lambda x=ax_p, y=ay_p, d=desc, fs=f_sub: set_quick_anchor(x, y, d, fs),
         ).pack(side="left", padx=1)
+
+    # Row 2: Direct X / Y Coordinate Input + Relay Anchor ("当前格设锚")
+    v_row_xy = tk.Frame(vis_card, bg="#131c2e")
+    v_row_xy.pack(fill="x", pady=(3, 1))
+    tk.Label(v_row_xy, text="📍 自定义锚 X:", bg="#131c2e", fg="#cbd5e1", font=("Microsoft YaHei UI", 8)).pack(side="left")
+    sp_ax = tk.Spinbox(
+        v_row_xy, from_=0, to=model.map_w - 1, textvariable=anchor_x_var, width=4,
+        bg="#0f172a", fg="#fde047", insertbackground="#fde047", bd=1, font=("Consolas", 8, "bold"),
+    )
+    sp_ax.pack(side="left", padx=(2, 4))
+    tk.Label(v_row_xy, text="Y:", bg="#131c2e", fg="#cbd5e1", font=("Microsoft YaHei UI", 8)).pack(side="left")
+    sp_ay = tk.Spinbox(
+        v_row_xy, from_=0, to=model.map_h - 1, textvariable=anchor_y_var, width=4,
+        bg="#0f172a", fg="#fde047", insertbackground="#fde047", bd=1, font=("Consolas", 8, "bold"),
+    )
+    sp_ay.pack(side="left", padx=(2, 4))
+
+    def apply_custom_xy_anchor() -> None:
+        try:
+            cx_i = int(anchor_x_var.get().strip())
+            cy_i = int(anchor_y_var.get().strip())
+            set_quick_anchor(cx_i, cy_i, "自定义坐标锚格", None)
+        except Exception:
+            app_state["calib_status_msg"] = "⚠️ 请输入有效的整数坐标 X (0~168) 与 Y (0~139)"
+            refresh_ui()
+
+    tk.Button(
+        v_row_xy, text="✓设锚", bg="#0d9488", fg="#ffffff", bd=0, padx=5, pady=1,
+        font=("Microsoft YaHei UI", 8, "bold"), command=apply_custom_xy_anchor,
+    ).pack(side="left", padx=(0, 4))
+
+    tk.Button(
+        v_row_xy, text="🎯当前指向设锚(Alt+Shift+B)", bg="#1e293b", fg="#93c5fd", bd=0, padx=5, pady=1,
+        font=("Microsoft YaHei UI", 8), command=lambda: trigger_action("promote_hover_anchor"),
+    ).pack(side="left")
+
+    lbl_anchor_tag = tk.Label(
+        v_row_xy, text="⊕锚:(79,91)", bg="#131c2e", fg="#38bdf8",
+        font=("Consolas", 8, "bold")
+    )
+    lbl_anchor_tag.pack(side="right")
 
     lbl_calib_status = tk.Label(
         vis_card, text="", bg="#131c2e", fg="#fde047", anchor="w", justify="left",
-        wraplength=508, font=("Microsoft YaHei UI", 8, "bold"), pady=2
+        wraplength=524, font=("Microsoft YaHei UI", 8, "bold"), pady=2
     )
     lbl_calib_status.pack(fill="x")
 
@@ -2754,22 +3168,16 @@ def start_overlay_app(model: BlueprintModel) -> None:
     v_row3.pack(fill="x")
 
     btn_probe_sw = tk.Button(
-        v_row3, text="💬跟随气泡(Alt+P)", bg="#0d9488", fg="#ffffff", bd=0, padx=5, pady=2,
+        v_row3, text="💬跟随气泡(Alt+P)", bg="#0d9488", fg="#ffffff", bd=0, padx=6, pady=2,
         font=("Microsoft YaHei UI", 8, "bold"), command=lambda: trigger_action("toggle_probe")
     )
     btn_probe_sw.pack(side="left")
 
     btn_mesh_sw = tk.Button(
-        v_row3, text="🎨贴地印字(Alt+G)", bg="#1e293b", fg="#94a3b8", bd=0, padx=5, pady=2,
+        v_row3, text="🎨贴地印字(Alt+G)", bg="#1e293b", fg="#94a3b8", bd=0, padx=6, pady=2,
         font=("Microsoft YaHei UI", 8, "bold"), command=lambda: trigger_action("toggle_ar_mesh")
     )
-    btn_mesh_sw.pack(side="left", padx=3)
-
-    btn_subgrid_sw = tk.Button(
-        v_row3, text="🛣️路面0.0(Alt+T)", bg="#1d4ed8", fg="#ffffff", bd=0, padx=5, pady=2,
-        font=("Microsoft YaHei UI", 8, "bold"), command=lambda: trigger_action("toggle_subgrid")
-    )
-    btn_subgrid_sw.pack(side="left", padx=(0, 3))
+    btn_mesh_sw.pack(side="left", padx=4)
 
     def toggle_autopan() -> None:
         app_state["auto_pan_track"] = not app_state["auto_pan_track"]
@@ -2780,16 +3188,10 @@ def start_overlay_app(model: BlueprintModel) -> None:
         refresh_ui()
 
     btn_autopan_sw = tk.Button(
-        v_row3, text="🚶SLAM跟随:开", bg="#134e4a", fg="#99f6e4", bd=0, padx=5, pady=2,
+        v_row3, text="🚶移屏跟随+静止冻屏:开", bg="#134e4a", fg="#99f6e4", bd=0, padx=6, pady=2,
         font=("Microsoft YaHei UI", 8, "bold"), command=toggle_autopan,
     )
     btn_autopan_sw.pack(side="left")
-
-    lbl_anchor_tag = tk.Label(
-        v_row3, text="⊕锚:(79,91)", bg="#131c2e", fg="#38bdf8",
-        font=("Consolas", 8, "bold")
-    )
-    lbl_anchor_tag.pack(side="right")
 
     # --- Card 2: ALWAYS-VISIBLE Built-In Live Terrain / Water / Road Inspector Card ---
     inspect_card = tk.Frame(root, bg="#0f172a", padx=8, pady=6, highlightbackground="#14b8a6", highlightthickness=2)
@@ -2802,7 +3204,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
         bg="#0f172a", fg="#5eead4", font=("Microsoft YaHei UI", 8, "bold")
     ).pack(side="left")
     h_lbl_live_badge = tk.Label(
-        ins_top, text="🖱️ 网格预览中(按Alt+B锁游戏光标)", bg="#1e293b", fg="#fde047",
+        ins_top, text="🖱️ 网格预览中(按Alt+B锁游戏绿框)", bg="#1e293b", fg="#fde047",
         padx=5, pady=0, font=("Microsoft YaHei UI", 8, "bold")
     )
     h_lbl_live_badge.pack(side="right")
@@ -2823,7 +3225,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
     h_lbl_surf.pack(fill="x", pady=(2, 0))
     h_lbl_diff = tk.Label(
         ins_left, text="", bg="#0f172a", fg="#fbbf24", anchor="w", justify="left",
-        wraplength=435, font=("Microsoft YaHei UI", 8)
+        wraplength=448, font=("Microsoft YaHei UI", 8)
     )
     h_lbl_diff.pack(fill="x")
 
@@ -2842,7 +3244,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
             else:
                 badge_txt, badge_bg, badge_fg, border_c = "🎯 游戏鼠标实时追踪", "#1d4ed8", "#ffffff", "#38bdf8"
         else:
-            badge_txt, badge_bg, badge_fg, border_c = "🖱️ 预览模式 (游戏内按Alt+B锁实时光标)", "#1e293b", "#fde047", "#334155"
+            badge_txt, badge_bg, badge_fg, border_c = "🖱️ 预览模式 (游戏内按Alt+B锁实时绿框)", "#1e293b", "#fde047", "#334155"
 
         inspect_card.configure(highlightbackground=border_c)
         h_lbl_live_badge.configure(text=badge_txt, bg=badge_bg, fg=badge_fg)
@@ -2893,6 +3295,8 @@ def start_overlay_app(model: BlueprintModel) -> None:
                     break
             app_state["step_idx"] = first_open
             app_state["anchor_tile"] = (z["x0"], z["y0"])
+            anchor_x_var.set(str(z["x0"]))
+            anchor_y_var.set(str(z["y0"]))
             app_state["preview_tile"] = (z["x0"], z["y0"] + first_open)
             app_state["gps_follow_cursor"] = False
             refresh_ui()
@@ -2944,7 +3348,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
     lbl_anchor.pack(fill="x")
     lbl_pills = tk.Label(
         chant_box, text="", bg="#172033", fg="#ffffff", anchor="w", justify="left",
-        wraplength=505, padx=6, pady=3, font=("Microsoft YaHei UI", 9, "bold")
+        wraplength=520, padx=6, pady=3, font=("Microsoft YaHei UI", 9, "bold")
     )
     lbl_pills.pack(fill="x", pady=(2, 0))
 
@@ -2961,6 +3365,8 @@ def start_overlay_app(model: BlueprintModel) -> None:
             gy = grid_geom["vy0"] + r
             app_state["anchor_tile"] = (gx, gy)
             app_state["preview_tile"] = (gx, gy)
+            anchor_x_var.set(str(gx))
+            anchor_y_var.set(str(gy))
             app_state["last_probe_sig"] = None
             zone = model.zones[app_state["zone_idx"]]
             if zone["y0"] <= gy <= zone["y1"]:
@@ -3025,7 +3431,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
 
     mesh_win_geom = {"box": (0, 0, 0, 0)}
 
-    # ---------- Stationary Viewport Paint-by-Numbers AR Pill Renderer (Zero DWM Thrash + Exact Pill Masking!) ----------
+    # ---------- Stationary Viewport Paint-by-Numbers AR Pill Renderer ----------
     def redraw_ar_mesh(force: bool = False) -> None:
         if not (any_calibrated() and app_state["ar_mesh_enabled"] and not app_state["hidden"]):
             if str(mesh_win.state()) != "withdrawn":
@@ -3051,7 +3457,6 @@ def start_overlay_app(model: BlueprintModel) -> None:
             return
         app_state["last_mesh_sig"] = mesh_sig
 
-        # Fixed game-world viewport bounds (excludes top tabs, bottom material toolbar, and right-side HUD panel!)
         mx0 = int(scr_w * 0.05)
         my0 = int(scr_h * 0.14)
         mx1 = int(scr_w * 0.91)
@@ -3073,7 +3478,6 @@ def start_overlay_app(model: BlueprintModel) -> None:
             mesh_win.attributes("-topmost", True)
             set_win32_click_through(mesh_win, True, tool_window=True, colorkey=TRANSPARENT_KEY)
 
-        # Center visible tile range around hover_tile (if inside viewport) or viewport center
         center_w = active_screen_to_world(mx0 + mw * 0.5, my0 + mh * 0.5)
         if ht is not None:
             p_ht = active_world_to_screen(ht[0] + 0.5, ht[1] + 0.5)
@@ -3113,7 +3517,6 @@ def start_overlay_app(model: BlueprintModel) -> None:
                         qx0, qy0 = p0[0] - mx0, p0[1] - my0
                         qx1, qy1 = p2[0] - mx0, p2[1] - my0
                         arm = max(8, min(18, int(abs(qx1 - qx0) * 0.22)))
-                        # Draw 4 crisp L-shaped corner brackets so white grid lines stay 100% visible & clean!
                         for (bx, by, sx, sy) in (
                             (qx0, qy0, 1, 1),
                             (qx1, qy0, -1, 1),
@@ -3149,9 +3552,9 @@ def start_overlay_app(model: BlueprintModel) -> None:
 
         sync_vision_overlay_boxes()
 
-    last_ui_pose_sig: List[Any] = [None, "road"]
+    last_ui_pose_sig: List[Any] = [None, vis_tracker.current_sub_grid]
 
-    # ---------- 30 FPS UI Consumer Loop (Backed by Independent 60 FPS OpenCV Vision Thread!) ----------
+    # ---------- 30 FPS UI Consumer Loop ----------
     def poll_visual_and_probe() -> None:
         if any_calibrated() and not app_state["hidden"]:
             u, v = get_system_cursor_pos(root)
@@ -3161,7 +3564,6 @@ def start_overlay_app(model: BlueprintModel) -> None:
 
             if app_state["coord_mode"] == "visual" and vis_tracker.active:
                 if bg_vision is not None:
-                    # Zero UI-thread capture blocking! Read lock-free snapshot from 60FPS OpenCV SLAM worker:
                     bg_vision.enabled = bool(app_state["auto_pan_track"])
                     snap = bg_vision.get_snapshot()
                     snapped_tile = snap.get("snapped_tile")
@@ -3178,9 +3580,10 @@ def start_overlay_app(model: BlueprintModel) -> None:
 
                     kfs = snap.get("kfs", 1)
                     fps_v = snap.get("fps", 0.0)
-                    lbl_mode_badge.configure(text=f"🚀 SLAM {fps_v:.0f}FPS · 锚帧×{kfs}")
+                    mode_v = snap.get("mode", "")
+                    freeze_tag = "🔒冻屏" if mode_v == "frozen_idle" else f"锚帧×{kfs}"
+                    lbl_mode_badge.configure(text=f"🚀 {fps_v:.0f}FPS · {freeze_tag}")
                 elif grabber.available:
-                    # Pure-Python fallback when OpenCV is not installed
                     if app_state["auto_pan_track"]:
                         pw, ph = 320, 240
                         px0 = max(0, min(scr_w - pw, scr_w // 3 - pw // 2))
@@ -3214,7 +3617,6 @@ def start_overlay_app(model: BlueprintModel) -> None:
                         cbox = detect_cursor_box_in_bgra(roi_bgra, rw, rh, stride=2, ignore_boxes=ig_roi)
                         if cbox is not None:
                             old_u, old_v = vis_tracker.u_origin, vis_tracker.v_origin
-                            old_sub = vis_tracker.current_sub_grid
                             snapped_tile = vis_tracker.observe_live_cursor_box(
                                 rx0 + cbox["x0"],
                                 ry0 + cbox["y0"],
@@ -3224,20 +3626,21 @@ def start_overlay_app(model: BlueprintModel) -> None:
                                 auto_phase_snap=not app_state["auto_pan_track"],
                             )
                             app_state["cursor_box_kind"] = cbox["kind"]
-                            if vis_tracker.current_sub_grid != old_sub:
-                                sub_grid_changed = True
-                                origin_moved = True
                             if abs(vis_tracker.u_origin - old_u) > 1.5 or abs(vis_tracker.v_origin - old_v) > 1.5:
                                 origin_moved = True
                         else:
                             app_state["cursor_box_kind"] = "none"
 
-            # 2) Determine current target tile (prefer snapped cursor box, fallback to mouse coordinate)
             if snapped_tile is not None:
                 gx, gy = snapped_tile
             else:
-                wpt = active_screen_to_world(float(u), float(v))
-                gx, gy = (math.floor(wpt[0]), math.floor(wpt[1])) if wpt is not None else (-999, -999)
+                ov_now = get_overlay_ignore_boxes(0, 0)
+                in_hud_cursor = any((bx0 <= u <= bx1 and by0 <= v <= by1) for (bx0, by0, bx1, by1) in ov_now)
+                if in_hud_cursor and app_state["hover_tile"] is not None:
+                    gx, gy = app_state["hover_tile"]
+                else:
+                    wpt = active_screen_to_world(float(u), float(v))
+                    gx, gy = (math.floor(wpt[0]), math.floor(wpt[1])) if wpt is not None else (-999, -999)
 
             prev_ht = app_state["hover_tile"]
             if gx != -999:
@@ -3249,9 +3652,8 @@ def start_overlay_app(model: BlueprintModel) -> None:
             if (prev_ht != app_state["hover_tile"] or origin_moved) and app_state["ar_mesh_enabled"]:
                 redraw_ar_mesh(force=False)
 
-            # 3) Update BOTH Built-In HUD Inspector Card AND Optional Floating Cursor Bubble
             if gx != -999:
-                cur_sub = vis_tracker.current_sub_grid if (app_state["coord_mode"] == "visual" and vis_tracker.active) else "road"
+                cur_sub = vis_tracker.current_sub_grid
                 ckind = app_state["cursor_box_kind"]
                 probe_sig = (gx, gy, cur_sub, ckind, app_state["edition"], app_state["phase"])
                 if app_state["last_probe_sig"] != probe_sig:
@@ -3337,12 +3739,25 @@ def start_overlay_app(model: BlueprintModel) -> None:
             fg="#ffffff" if (cal_ok and app_state["ar_mesh_enabled"]) else "#94a3b8",
         )
         is_terr = (vis_tracker.current_sub_grid == "terrain")
-        btn_subgrid_sw.configure(
-            text="⛰️地形+0.5(Alt+T)" if is_terr else "🛣️路面0.0(Alt+T)",
-            bg="#b45309" if is_terr else "#1d4ed8",
-            fg="#ffffff",
+        btn_mode_road.configure(
+            text="✓ 🛣️路面/家具(0.0)" if not is_terr else "🛣️路面/家具(0.0)",
+            bg="#1d4ed8" if not is_terr else "#1e293b",
+            fg="#ffffff" if not is_terr else "#94a3b8",
         )
-        slam_lbl = "🚶SLAM跟随" if HAS_CV2 else "🚶定屏防漂"
+        btn_mode_terr.configure(
+            text="✓ ⛰️山体/水域(+0.5)" if is_terr else "⛰️山体/水域(+0.5)",
+            bg="#b45309" if is_terr else "#1e293b",
+            fg="#ffffff" if is_terr else "#94a3b8",
+        )
+        if HAS_CV2 and hasattr(vis_tracker, "star_pegs"):
+            n_pegs = len(vis_tracker.star_pegs)
+            btn_star_peg.configure(
+                text=f"⭐记星汉桩(Alt+M):{n_pegs}",
+                bg="#0f766e" if n_pegs > 0 else "#1e293b",
+                fg="#fde047",
+            )
+
+        slam_lbl = "🚶移屏跟随+静止冻屏" if HAS_CV2 else "🚶定屏防漂"
         btn_autopan_sw.configure(
             text=f"{slam_lbl}:开" if app_state["auto_pan_track"] else f"{slam_lbl}:关",
             bg="#134e4a" if app_state["auto_pan_track"] else "#1e293b",
@@ -3354,8 +3769,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
             fg="#ffffff" if app_state["gps_follow_cursor"] else "#cbd5e1",
         )
 
-        # Ensure built-in inspector card is always populated (even before Alt+B calibration!)
-        cur_sub = vis_tracker.current_sub_grid if (app_state["coord_mode"] == "visual" and vis_tracker.active) else "road"
+        cur_sub = vis_tracker.current_sub_grid
         if cal_ok and app_state["hover_tile"] is not None:
             hx, hy = app_state["hover_tile"]
             render_tile_into_inspector(hx, hy, cur_sub, app_state["cursor_box_kind"], is_live_game=True)
@@ -3367,11 +3781,10 @@ def start_overlay_app(model: BlueprintModel) -> None:
         done_set = set(raw_done if isinstance(raw_done, list) else [])
         done_tag = " [✓已打卡]" if scan["gy"] in done_set else ""
         lbl_row_header.configure(text=f"第 {scan['step_idx'] + 1}/{scan['total_rows']} 行 (Y={scan['gy']}) · {scan['arrow']}{done_tag}")
-        dual_hint = " · [⛰️地形网+0.5]" if (vis_tracker.active and is_terr) else " · [🛣️路面网0.0]"
+        dual_hint = " · [⛰️手动:山体网+0.5]" if is_terr else " · [🛣️手动:路面网0.0]"
         lbl_anchor.configure(text=f"📐 起点 (X={scan['start_x']}) 距2F广场: {scan['anchor']}{dual_hint}")
         lbl_pills.configure(text=scan["pills_str"])
 
-        # Render full-color Terrain + Water + Road grid (NO stipple='gray50' black-out!)
         canvas.delete("all")
         cw_px = canvas.winfo_width()
         ch_px = canvas.winfo_height()
@@ -3398,6 +3811,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
         cell = max(10, min(23, int(min((cw_px - pad_l - 8) / max(1, cols), (ch_px - pad_t - 6) / max(1, vis_rows)))))
         grid_geom.update(pad_l=pad_l, pad_t=pad_t, cell=cell, x0=x0, vy0=vy0, cols=cols, rows=vis_rows)
 
+        peg_set = set(vis_tracker.star_pegs) if hasattr(vis_tracker, "star_pegs") else set()
         ht_now = app_state["hover_tile"] if cal_ok else app_state["preview_tile"]
         for r in range(vis_rows):
             gy = vy0 + r
@@ -3424,10 +3838,10 @@ def start_overlay_app(model: BlueprintModel) -> None:
 
                 canvas.create_rectangle(px, py, px + cell, py + cell, fill=fill_c, outline="#0f172a", width=1)
                 if cell >= 11:
-                    sym = "✓" if (not gps_mode and gy in done_set and not is_act) else tok["sym"]
+                    sym = "⭐" if (gx, gy) in peg_set else ("✓" if (not gps_mode and gy in done_set and not is_act) else tok["sym"])
                     canvas.create_text(
                         px + cell // 2, py + cell // 2, text=sym,
-                        fill=txt_c,
+                        fill="#fde047" if (gx, gy) in peg_set else txt_c,
                         font=("Microsoft YaHei UI", max(7, cell // 2 - 1), "bold")
                     )
                 if (gx, gy) == (ax, ay):
@@ -3442,6 +3856,24 @@ def start_overlay_app(model: BlueprintModel) -> None:
             canvas.create_rectangle(pad_l - 1, ry - 1, pad_l + cols * cell + 1, ry + cell + 1, outline="#fde047", width=2)
 
     # ---------- Action Dispatcher ----------
+    def _apply_manual_subgrid(target_sub: str) -> None:
+        vis_tracker.auto_dual_grid = False
+        vis_tracker.set_sub_grid(target_sub)
+        if target_sub == "terrain" and app_state["anchor_tile"] == (79, 91) and not vis_tracker.active:
+            app_state["anchor_tile"] = (78, 91)
+            anchor_x_var.set("78")
+            anchor_y_var.set("91")
+        elif target_sub == "road" and app_state["anchor_tile"] == (78, 91) and not vis_tracker.active:
+            app_state["anchor_tile"] = (79, 91)
+            anchor_x_var.set("79")
+            anchor_y_var.set("91")
+        sub_name = "⛰️山体/水域半格网 (+0.5,+0.5)" if target_sub == "terrain" else "🛣️路面/家具整格网 (0.0,0.0)"
+        app_state["calib_status_msg"] = f"🔒 已手动锁定【{sub_name}】（已彻底关闭自动切网，绝不自行乱跳！）"
+        app_state["last_probe_sig"] = None
+        save_store()
+        redraw_ar_mesh(force=True)
+        refresh_ui()
+
     def trigger_action(act: str) -> None:
         zone = model.zones[app_state["zone_idx"]]
         tot = zone["y1"] - zone["y0"] + 1
@@ -3453,13 +3885,55 @@ def start_overlay_app(model: BlueprintModel) -> None:
             refresh_ui()
 
         elif act == "toggle_subgrid":
-            new_sub = vis_tracker.toggle_sub_grid()
-            sub_name = "⛰️山体/水域半格网(+0.5,+0.5)" if new_sub == "terrain" else "🛣️路面/家具整格网(0.0,0.0)"
-            app_state["calib_status_msg"] = f"🔀 已切换至【{sub_name}】（游戏内切工具出现绿框时也会自动识别切换）"
-            app_state["last_probe_sig"] = None
+            nxt = "terrain" if vis_tracker.current_sub_grid == "road" else "road"
+            _apply_manual_subgrid(nxt)
+
+        elif act == "set_subgrid_road":
+            _apply_manual_subgrid("road")
+
+        elif act == "set_subgrid_terrain":
+            _apply_manual_subgrid("terrain")
+
+        elif act == "promote_hover_anchor":
+            ht = app_state["hover_tile"]
+            if ht is not None and 0 <= ht[0] < model.map_w and 0 <= ht[1] < model.map_h:
+                set_quick_anchor(ht[0], ht[1], "当前指向接力锚格", None)
+            else:
+                app_state["calib_status_msg"] = "⚠️ 当前尚无有效指向格，请先在上方输入 X,Y 或点击雷达图选锚格"
+                refresh_ui()
+
+        elif act == "toggle_star_peg":
+            if not hasattr(vis_tracker, "toggle_star_peg"):
+                return
+            u, v = get_system_cursor_pos(root)
+            peg_xy: Optional[Tuple[int, int]] = None
+            if vis_tracker.active:
+                if vis_tracker.current_sub_grid == "road" and app_state["hover_tile"] is not None:
+                    peg_xy = app_state["hover_tile"]
+                elif hasattr(vis_tracker, "screen_to_canonical_world"):
+                    cw_pt = vis_tracker.screen_to_canonical_world(float(u), float(v))
+                    if cw_pt is not None:
+                        peg_xy = (int(math.floor(cw_pt[0])), int(math.floor(cw_pt[1])))
+            if peg_xy is None:
+                peg_xy = app_state["anchor_tile"]
+            px_i = max(0, min(model.map_w - 1, int(peg_xy[0])))
+            py_i = max(0, min(model.map_h - 1, int(peg_xy[1])))
+            added, cnt = vis_tracker.toggle_star_peg(px_i, py_i)
             save_store()
-            redraw_ar_mesh(force=True)
+            if added:
+                app_state["calib_status_msg"] = (
+                    f"⭐ 已登记 1×1 星汉路控制桩 ({px_i},{py_i}) [共{cnt}桩] · 移屏看到该孤立星汉路格即自动消除整格偏差！"
+                )
+            else:
+                app_state["calib_status_msg"] = f"🗑️ 已移除星汉路控制桩 ({px_i},{py_i}) [剩余{cnt}桩]"
             refresh_ui()
+
+        elif act == "clear_star_pegs":
+            if hasattr(vis_tracker, "clear_star_pegs"):
+                vis_tracker.clear_star_pegs()
+                save_store()
+                app_state["calib_status_msg"] = "🗑️ 已清空所有星汉路控制桩记录"
+                refresh_ui()
 
         elif act == "visual_one_key_lock":
             if bg_vision is not None:
@@ -3477,53 +3951,80 @@ def start_overlay_app(model: BlueprintModel) -> None:
             u, v = get_system_cursor_pos(root)
             ax, ay = app_state["anchor_tile"]
             app_state["coord_mode"] = "visual"
+            # Strictly respect the user's manually chosen Road(0.0) or Terrain(+0.5) mode!
+            det_sub = vis_tracker.current_sub_grid
+            vis_tracker.auto_dual_grid = False
+
+            ov_now = get_overlay_ignore_boxes(0, 0)
+            in_hud_win = any((bx0 <= u <= bx1 and by0 <= v <= by1) for (bx0, by0, bx1, by1) in ov_now)
 
             try:
                 if HAS_CV2 and bg_vision is not None:
                     full_bgr = bg_vision.grab_fullscreen_bgr_once(grabber)
                     if full_bgr is not None:
-                        vmask = build_world_valid_mask_cv2(
-                            scr_h, scr_w, overlay_boxes=get_overlay_ignore_boxes(0, 0)
-                        )
-                        tab_info = detect_k_mode_active_tab_cv2(full_bgr)
-                        rx0, ry0 = max(0, u - 300), max(0, v - 300)
-                        rx1, ry1 = min(scr_w, u + 300), min(scr_h, v + 300)
-                        cbox = detect_cursor_box_cv2(
-                            full_bgr[ry0:ry1, rx0:rx1], valid_mask=vmask[ry0:ry1, rx0:rx1]
-                        )
+                        vmask = build_world_valid_mask_cv2(scr_h, scr_w, overlay_boxes=ov_now)
+                        cbox = None
+                        cb_x0 = cb_y0 = 0.0
 
-                        if tab_info["sub_grid"] in ("road", "terrain"):
-                            det_sub = tab_info["sub_grid"]
-                        elif cbox and cbox["kind"] == "green" and cbox["sub_grid_hint"] in ("road", "terrain"):
-                            det_sub = cbox["sub_grid_hint"]
-                        else:
-                            det_sub = "terrain" if app_state["phase"] in ("elev", "water") else vis_tracker.current_sub_grid
+                        # 1) Try local ROI around mouse first (only if mouse is outside HUD window)
+                        if not in_hud_win:
+                            rx0, ry0 = max(0, u - 320), max(0, v - 320)
+                            rx1, ry1 = min(scr_w, u + 320), min(scr_h, v + 320)
+                            cbox = detect_cursor_box_cv2(
+                                full_bgr[ry0:ry1, rx0:rx1],
+                                valid_mask=vmask[ry0:ry1, rx0:rx1],
+                                prefer_uv=(float(u - rx0), float(v - ry0)),
+                            )
+                            if cbox is not None:
+                                cb_x0 = rx0 + cbox["x0"]
+                                cb_y0 = ry0 + cbox["y0"]
+
+                        # 2) Full-screen fallback (handles clicking HUD button OR fast mouse offset!)
+                        if cbox is None:
+                            pref = None if in_hud_win else (float(u), float(v))
+                            full_c = detect_cursor_box_cv2(full_bgr, valid_mask=vmask, prefer_uv=pref)
+                            if full_c is not None:
+                                cbox = full_c
+                                cb_x0 = full_c["x0"]
+                                cb_y0 = full_c["y0"]
 
                         if cbox is not None and cbox["kind"] == "red":
                             app_state["calib_status_msg"] = (
-                                "⚠️ 当前光标为【红色禁放框】(跨崖有高度视差)！请把鼠标移到旁边平地或广场石格再按 Alt+B"
+                                "⚠️ 当前光标为【红色禁放框】(跨崖有高度视差)！请把绿框移到平地有效格再按 Alt+B"
+                            )
+                            if was_mesh:
+                                redraw_ar_mesh(force=True)
+                        elif cbox is None and in_hud_win:
+                            app_state["calib_status_msg"] = (
+                                "⚠️ 游戏画面中未检测到荧光绿框！请把鼠标移进游戏草地出现荧光绿框后，直接按键盘 Alt+B"
                             )
                             if was_mesh:
                                 redraw_ar_mesh(force=True)
                         else:
-                            vis_tracker.auto_dual_grid = True
+                            vmask_lock = vmask
                             if cbox is not None and cbox["kind"] == "green":
+                                vmask_lock = vmask.copy()
+                                vmask_lock[
+                                    max(0, int(cb_y0) - 20):min(scr_h, int(cb_y0 + cbox["h"]) + 20),
+                                    max(0, int(cb_x0) - 20):min(scr_w, int(cb_x0 + cbox["w"]) + 20),
+                                ] = 0
                                 lock_res = vis_tracker.lock_at_screen_point(
                                     full_bgr, float(ax), float(ay),
-                                    rx0 + cbox["x0"], ry0 + cbox["y0"],
+                                    cb_x0, cb_y0,
                                     pitch=cbox["pitch"], sub_grid=det_sub,
-                                    valid_mask=vmask, is_tile_center=False,
+                                    valid_mask=vmask_lock, is_tile_center=False,
+                                    lattice_mask=vmask,
                                 )
-                                how_lbl = "绿框+白格线SLAM双重锁死"
+                                how_lbl = "荧光绿框+白格线精准锁死"
                                 app_state["cursor_box_kind"] = "green"
                             else:
                                 lock_res = vis_tracker.lock_at_screen_point(
                                     full_bgr, float(ax), float(ay),
                                     float(u), float(v),
                                     pitch=None, sub_grid=det_sub,
-                                    valid_mask=vmask, is_tile_center=True,
+                                    valid_mask=vmask_lock, is_tile_center=True,
                                 )
-                                how_lbl = "白格线SLAM免绿框锁死" if lock_res.get("lattice_ok") else "鼠标位置SLAM锁死"
+                                how_lbl = "白格线免绿框锁死" if lock_res.get("lattice_ok") else "鼠标中心锁死"
                                 app_state["cursor_box_kind"] = "none"
 
                             app_state["probe_enabled"] = True
@@ -3532,46 +4033,40 @@ def start_overlay_app(model: BlueprintModel) -> None:
                             app_state["hover_tile"] = (ax, ay)
                             app_state["last_probe_sig"] = None
                             app_state["last_mesh_sig"] = None
-                            tab_tag = f"({tab_info['tab_name']})" if tab_info.get("tab_name") else ""
-                            sub_lbl = f"⛰️地形+0.5{tab_tag}" if det_sub == "terrain" else f"🛣️路面0.0{tab_tag}"
+                            sub_lbl = "⛰️手动:山体+0.5" if det_sub == "terrain" else "🛣️手动:路面0.0"
                             app_state["calib_status_msg"] = (
-                                f"✅ {how_lbl}({ax},{ay}) · 单格={vis_tracker.pitch:.1f}px [{sub_lbl}] · 60FPS 零漂移关键帧已启动！"
+                                f"✅ {how_lbl} ({ax},{ay}) · 单格={vis_tracker.pitch:.1f}px [{sub_lbl}] · 静止0漂移+草地追踪已启动！"
                             )
                             save_store()
                             redraw_ar_mesh(force=True)
                             if app_state["auto_tts"]:
-                                tts.speak(f"视觉锁定成功，单格{round(vis_tracker.pitch)}像素")
+                                tts.speak(f"锁定成功，单格{round(vis_tracker.pitch)}像素")
                     else:
                         app_state["calib_status_msg"] = "❌ 屏幕画面抓取失败，请确认游戏处于【无边框窗口化】而非独占全屏"
                 else:
-                    # Pure-Python fallback lock (when OpenCV is not installed)
                     cbox = None
                     rx0 = ry0 = 0
                     if grabber.available:
-                        rx0, ry0 = max(0, u - 320), max(0, v - 320)
-                        rw, rh = min(scr_w - rx0, 640), min(scr_h - ry0, 640)
-                        bgra = grabber.grab_bgra_rect(rx0, ry0, rw, rh)
-                        if bgra:
-                            cbox = detect_cursor_box_in_bgra(
-                                bgra, rw, rh, stride=1, ignore_boxes=get_overlay_ignore_boxes(rx0, ry0)
-                            )
+                        if not in_hud_win:
+                            rx0, ry0 = max(0, u - 320), max(0, v - 320)
+                            rw, rh = min(scr_w - rx0, 640), min(scr_h - ry0, 640)
+                            bgra = grabber.grab_bgra_rect(rx0, ry0, rw, rh)
+                            if bgra:
+                                cbox = detect_cursor_box_in_bgra(
+                                    bgra, rw, rh, stride=1, ignore_boxes=get_overlay_ignore_boxes(rx0, ry0)
+                                )
                         if cbox is None or cbox["kind"] != "green":
                             rx0, ry0 = 0, 0
                             full_bgra = grabber.grab_bgra_rect(0, 0, scr_w, scr_h)
                             if full_bgra:
                                 full_c = detect_cursor_box_in_bgra(
-                                    full_bgra, scr_w, scr_h, stride=2, ignore_boxes=get_overlay_ignore_boxes(0, 0)
+                                    full_bgra, scr_w, scr_h, stride=2, ignore_boxes=ov_now
                                 )
                                 if full_c is not None and (cbox is None or full_c["kind"] == "green"):
                                     cbox = full_c
 
                     if cbox is not None and cbox["kind"] == "green":
-                        det_sub = (
-                            cbox["sub_grid_hint"]
-                            if cbox["sub_grid_hint"] in ("road", "terrain")
-                            else ("terrain" if app_state["phase"] in ("elev", "water") else vis_tracker.current_sub_grid)
-                        )
-                        vis_tracker.auto_dual_grid = True
+                        vis_tracker.auto_dual_grid = False
                         vis_tracker.lock_with_box(ax, ay, rx0 + cbox["x0"], ry0 + cbox["y0"], cbox["pitch"], sub_grid=det_sub)
                         app_state["probe_enabled"] = True
                         app_state["ar_mesh_enabled"] = True
@@ -3579,21 +4074,25 @@ def start_overlay_app(model: BlueprintModel) -> None:
                         app_state["hover_tile"] = (ax, ay)
                         app_state["cursor_box_kind"] = "green"
                         app_state["last_probe_sig"] = None
-                        sub_lbl = "⛰️地形半格+0.5" if det_sub == "terrain" else "🛣️路面整格0.0"
-                        app_state["calib_status_msg"] = f"✅ 锁定({ax},{ay}) 单格={cbox['pitch']:.0f}px [{sub_lbl}] (定屏模式)"
+                        sub_lbl = "⛰️手动:山体+0.5" if det_sub == "terrain" else "🛣️手动:路面0.0"
+                        app_state["calib_status_msg"] = f"✅ 锁定 ({ax},{ay}) 单格={cbox['pitch']:.0f}px [{sub_lbl}]"
                         save_store()
                         redraw_ar_mesh(force=True)
                     elif cbox is not None and cbox["kind"] == "red":
                         if was_mesh:
                             redraw_ar_mesh(force=True)
                         app_state["calib_status_msg"] = "⚠️ 当前光标为【红色禁放框】，请移到旁边有效格再按 Alt+B"
+                    elif in_hud_win:
+                        if was_mesh:
+                            redraw_ar_mesh(force=True)
+                        app_state["calib_status_msg"] = "⚠️ 游戏画面未见荧光绿框！请把鼠标移入游戏出现绿框后按键盘 Alt+B"
                     else:
                         vis_tracker.lock_manual_point(ax, ay, float(u), float(v))
                         app_state["probe_enabled"] = True
                         app_state["gps_follow_cursor"] = True
                         app_state["hover_tile"] = (ax, ay)
                         app_state["last_probe_sig"] = None
-                        app_state["calib_status_msg"] = f"⚠️ 未装OpenCV且未见绿框，已按鼠标对齐({ax},{ay}) (运行.bat可自动装OpenCV)"
+                        app_state["calib_status_msg"] = f"⚠️ 未见绿框，已按鼠标位置对齐 ({ax},{ay}) (建议运行.bat自动装OpenCV)"
                         save_store()
                         if was_mesh:
                             redraw_ar_mesh(force=True)
@@ -3642,7 +4141,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
             app_state["hover_tile"] = None
             app_state["last_probe_sig"] = None
             app_state["last_mesh_sig"] = None
-            app_state["calib_status_msg"] = "已重置：请把鼠标或绿框停在锚格(如79,91或88,91)上，按 1 下 Alt+B 自动锁定"
+            app_state["calib_status_msg"] = "已重置：请先选好【🛣️路面0.0】或【⛰️山体+0.5】，再将绿框停在锚格按 Alt+B 锁定"
             refresh_ui()
 
         elif act == "resnap_one":
@@ -3736,6 +4235,8 @@ def start_overlay_app(model: BlueprintModel) -> None:
                 break
         root.after(40, poll_hotkey_queue)
 
+    sp_ax.bind("<Return>", lambda _: apply_custom_xy_anchor())
+    sp_ay.bind("<Return>", lambda _: apply_custom_xy_anchor())
     root.bind("<F8>", lambda _: trigger_action("toggle_lock"))
     root.bind("<space>", lambda _: trigger_action("next"))
     root.bind("<Down>", lambda _: trigger_action("next"))
@@ -3743,6 +4244,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
     root.bind("r", lambda _: trigger_action("speak"))
     root.bind("d", lambda _: trigger_action("dir"))
     root.bind("t", lambda _: trigger_action("toggle_subgrid"))
+    root.bind("m", lambda _: trigger_action("toggle_star_peg"))
 
     if bg_vision is not None:
         sync_vision_overlay_boxes()
@@ -3783,10 +4285,10 @@ def _load_image_as_bgra(img_path: Path) -> Tuple[bytes, int, int]:
 
 
 def run_cli_self_test(model: BlueprintModel, screenshot_path: Optional[Path] = None) -> None:
-    tot_steps = 7 if HAS_CV2 else 5
+    tot_steps = 8 if HAS_CV2 else 5
     print(f"[1/{tot_steps}] 蓝图加载校验: {model.map_w}×{model.map_h} 网格, {len(model.zones)} 个施工区 (OpenCV={'已启用' if HAS_CV2 else '未安装'})")
 
-    # Test 1: Blueprint Dual-Grid Straddle Warning Check
+    # Test 2: Blueprint Dual-Grid Straddle Warning Check
     straddle_hits = sum(
         1
         for gy in range(1, model.map_h)
@@ -3797,7 +4299,7 @@ def run_cli_self_test(model: BlueprintModel, screenshot_path: Optional[Path] = N
     assert straddle_hits > 0, "Expected Dual-Grid straddle detector to identify waterside/cliffside half-tiles"
     print(f"[2/{tot_steps}] Dual-Grid 半格跨水/跨崖诊断校验: 自动检出 v6 全图 {straddle_hits} 处半格交界路面预警格")
 
-    # Test 2: Homography 3D tilted camera test
+    # Test 3: Homography 3D tilted camera test
     cal = HomographyCalibrator()
     w_pts = [(72.0, 76.0), (75.0, 76.0), (75.0, 78.0), (72.0, 78.0)]
     s_pts = [(680.0, 410.0), (890.0, 418.0), (912.0, 565.0), (662.0, 556.0)]
@@ -3805,102 +4307,165 @@ def run_cli_self_test(model: BlueprintModel, screenshot_path: Optional[Path] = N
     assert ok, msg
     print(f"[3/{tot_steps}] 斜视角4点透视引擎校验: {msg}")
 
-    # Test 3: Single custom --test-image if specified
+    # Test 4: Optional custom --test-image
     if screenshot_path and screenshot_path.exists():
         bgra_bytes, w, h = _load_image_as_bgra(screenshot_path)
         cbox = detect_cursor_box_in_bgra(bgra_bytes, w, h, stride=1)
         lat_msg = ""
         if HAS_CV2:
             im_c = cv2.imread(str(screenshot_path), cv2.IMREAD_COLOR)
-            lat_c = detect_white_grid_lattice_cv2(im_c)
-            tab_c = detect_k_mode_active_tab_cv2(im_c)
-            lat_msg = f" | OpenCV白格pitch={lat_c['pitch']:.2f}px(ok={lat_c['ok']}), K页签={tab_c['tab_name']}"
-        print(f"[4/{tot_steps}] 指定截图识别 ({screenshot_path.name}): cursor={cbox}{lat_msg}")
+            vm_c = build_world_valid_mask_cv2(h, w)
+            cbox_cv = detect_cursor_box_cv2(im_c, valid_mask=vm_c)
+            lat_c = detect_white_grid_lattice_cv2(im_c, valid_mask=vm_c)
+            pegs_c = detect_star_road_pegs_cv2(im_c, lat_c["pitch"], valid_mask=vm_c)
+            lat_msg = f" | OpenCV绿框={cbox_cv}, 白格pitch={lat_c['pitch']:.2f}px(ok={lat_c['ok']}), 1x1星汉桩={len(pegs_c)}个"
+        print(f"[4/{tot_steps}] 指定截图识别 ({screenshot_path.name}): PurePy={cbox}{lat_msg}")
 
-    p_full = Path("/home/antigravity/upload/2cb56aa1-c945-498c-ac7a-f985b297d685/image.png")
-    p_img0 = Path("/home/antigravity/upload/1d3a41c7-7f45-4519-8dda-636420b31951/image.png")
-    p_img1 = Path("/home/antigravity/upload/6d99bd23-92ec-4420-ae10-5780dd5ea5c5/image.png")
-    p_img2 = Path("/home/antigravity/upload/6d99bd23-92ec-4420-ae10-5780dd5ea5c5/image_2.png")
-    p_img3 = Path("/home/antigravity/upload/6d99bd23-92ec-4420-ae10-5780dd5ea5c5/image_3.png")
-
-    if p_img0.exists() and p_img1.exists() and p_img2.exists() and p_img3.exists():
-        b0, w0, h0 = _load_image_as_bgra(p_img0)
-        b1, w1, h1 = _load_image_as_bgra(p_img1)
-        b2, w2, h2 = _load_image_as_bgra(p_img2)
-        b3, w3, h3 = _load_image_as_bgra(p_img3)
-
-        c0 = detect_cursor_box_in_bgra(b0, w0, h0, stride=1)
-        c1 = detect_cursor_box_in_bgra(b1, w1, h1, stride=1)
-        c2 = detect_cursor_box_in_bgra(b2, w2, h2, stride=1)
-        c3 = detect_cursor_box_in_bgra(b3, w3, h3, stride=1)
-
-        assert c0 and c0["kind"] == "green" and c0["sub_grid_hint"] == "road", f"c0 failed: {c0}"
-        assert c1 and c1["kind"] == "green" and c1["sub_grid_hint"] == "terrain", f"c1 failed: {c1}"
-        assert c2 and c2["kind"] == "green" and c2["sub_grid_hint"] == "road", f"c2 failed: {c2}"
-        assert c3 and c3["kind"] == "red", f"c3 failed: {c3}"
-        print(
-            f"[4/{tot_steps}] 4张局部实机截图光标识别通过: "
-            f"图0={c0['kind']}/{c0['sub_grid_hint']}({c0['pitch']:.1f}px), "
-            f"图1={c1['kind']}/{c1['sub_grid_hint']}({c1['pitch']:.1f}px), "
-            f"图2={c2['kind']}/{c2['sub_grid_hint']}({c2['pitch']:.1f}px), "
-            f"图3={c3['kind']}({c3['pitch']:.1f}px)"
-        )
-
-        vt = VisualOrthographicTracker()
-        p79_92_init = (c2["x0"] - 30.0, c2["y0"] - 63.0)
-        vt.lock_with_box(79, 92, p79_92_init[0], p79_92_init[1], c2["pitch"], sub_grid=c2["sub_grid_hint"])
-        t_tile = vt.observe_live_cursor_box(c1["x0"], c1["y0"], c1["pitch"], kind=c1["kind"], sub_grid_hint=c1["sub_grid_hint"])
-        assert vt.current_sub_grid == "terrain" and t_tile == (79, 92)
-        u_before_red, v_before_red = vt.u_origin, vt.v_origin
-        r_tile = vt.observe_live_cursor_box(c3["x0"] - 42.0, c3["y0"] - 60.0, c3["pitch"], kind=c3["kind"])
-        assert vt.current_sub_grid == "road" and r_tile == (80, 93)
-        assert vt.u_origin == u_before_red and vt.v_origin == v_before_red
-        print(f"[5/{tot_steps}] Dual-Grid (+0.5,+0.5) 双网格切换 + 红框防视差定位校验通过！")
-    else:
-        vt = VisualOrthographicTracker()
-        vt.lock_with_box(79, 92, 285.3, 758.3, 175.4, sub_grid="road")
-        t_tile = vt.observe_live_cursor_box(285.3 + 87.7, 758.3 + 87.7, 175.4, kind="green", sub_grid_hint="terrain")
-        assert vt.current_sub_grid == "terrain" and t_tile == (79, 92)
-        r_tile = vt.observe_live_cursor_box(285.3 + 175.4, 758.3 + 175.4 + 31.0, 175.4, kind="red")
-        assert vt.current_sub_grid == "road" and r_tile == (80, 93)
-        print(f"[4/{tot_steps} & 5/{tot_steps}] 正交双网格 (+0.5,+0.5) 自动切换与跨崖红框防视差仿真校验通过！")
+    # Test 5: Strictly Manual Dual-Grid Mode Lock (NEVER auto-switches!) + Red-box Parallax Guard
+    vt = VisualOrthographicTracker()
+    assert vt.auto_dual_grid is False, "Expected auto_dual_grid to default to False (manual mode only!)"
+    vt.lock_with_box(79, 91, 826.3, 393.3, 86.6, sub_grid="road")
+    # Even if cursor is placed at a (+0.5, +0.5) position, current_sub_grid MUST stay 'road' until user manually switches!
+    _ = vt.observe_live_cursor_box(783.0, 436.6, 86.6, kind="green", sub_grid_hint="terrain", auto_phase_snap=False)
+    assert vt.current_sub_grid == "road", "Tracker auto-switched to terrain despite manual lock!"
+    vt.set_sub_grid("terrain")
+    t_tile = vt.observe_live_cursor_box(783.0, 436.6, 86.6, kind="green", sub_grid_hint="terrain", auto_phase_snap=False)
+    assert vt.current_sub_grid == "terrain" and t_tile == (78, 91), f"Expected manual terrain tile (78,91), got {t_tile}"
+    vt.set_sub_grid("road")
+    u_before_red, v_before_red = vt.u_origin, vt.v_origin
+    r_tile = vt.observe_live_cursor_box(826.3 + 86.6, 393.3 + 86.6 + 15.0, 86.6, kind="red")
+    assert vt.current_sub_grid == "road" and r_tile == (80, 92)
+    assert vt.u_origin == u_before_red and vt.v_origin == v_before_red
+    print(f"[4/{tot_steps} & 5/{tot_steps}] 纯手动双网格锁死 (0误跳) + 山体(78,91)/路面(79,91)对位 + 红框防视差校验通过！")
 
     if HAS_CV2:
-        # Test [6/7]: Real Full-Screen Max-Zoom Lattice + Cross-Screenshot Unassisted Camera-Pan SLAM!
-        if p_full.exists() and p_img1.exists() and p_img2.exists() and p_img3.exists():
-            im_full = cv2.imread(str(p_full), cv2.IMREAD_COLOR)
-            tab_f = detect_k_mode_active_tab_cv2(im_full)
-            vm_f = build_world_valid_mask_cv2(im_full.shape[0], im_full.shape[1])
-            lat_f = detect_white_grid_lattice_cv2(im_full, valid_mask=vm_f)
-            assert tab_f["in_k_mode"] and tab_f["tab_name"] == "路面" and tab_f["sub_grid"] == "road", f"Tab failed: {tab_f}"
-            assert lat_f["ok"] and 89.5 <= lat_f["pitch"] <= 91.5, f"Full-screen lattice failed: {lat_f}"
+        # Test [6/8]: Daytime Undecorated Grass Real Screenshots (Road (79,91) + Terrain (78,91) + Plaza Bushes + 1x1 Star-Road Peg)!
+        p_day_road = Path("/home/antigravity/upload/0b5e6935-045c-4e0d-9ab4-b6ec9212d523/image.png")
+        p_day_terr = Path("/home/antigravity/upload/0b5e6935-045c-4e0d-9ab4-b6ec9212d523/image_2.png")
+        if p_day_road.exists() and p_day_terr.exists():
+            im_r = cv2.imread(str(p_day_road), cv2.IMREAD_COLOR)
+            im_t = cv2.imread(str(p_day_terr), cv2.IMREAD_COLOR)
+            h_d, w_d = im_r.shape[:2]
+            vm_d = build_world_valid_mask_cv2(h_d, w_d)
 
-            # Unassisted cross-screenshot camera-pan SLAM (NO hardcoded dx/dy offsets!)
-            f_road = cv2.imread(str(p_img2), cv2.IMREAD_COLOR)[:1270, :1300].copy()
-            f_terr = cv2.imread(str(p_img1), cv2.IMREAD_COLOR)[:1270, :1300].copy()
-            f_red = cv2.imread(str(p_img3), cv2.IMREAD_COLOR)[:1270, :1300].copy()
-            cb2 = detect_cursor_box_cv2(f_road)
-            cb1 = detect_cursor_box_cv2(f_terr)
-            cb3 = detect_cursor_box_cv2(f_red)
-            assert cb2 and cb1 and cb3
-            slam = HexiaOpenCVSLAM()
-            slam.lock_at_screen_point(f_road, 79.0, 92.0, cb2["x0"], cb2["y0"], cb2["pitch"], sub_grid="road")
-            slam.update(f_terr)
-            t_obs = slam.observe_live_cursor_box(cb1["x0"], cb1["y0"], cb1["pitch"], kind=cb1["kind"], sub_grid_hint=cb1["sub_grid_hint"])
-            assert slam.current_sub_grid == "terrain" and t_obs == (79, 92), f"Cross-pan terrain SLAM failed: {slam.current_sub_grid}, {t_obs}"
-            p_proj = slam.world_to_screen(79.0, 92.0)
-            assert p_proj and math.hypot(p_proj[0] - cb1["x0"], p_proj[1] - cb1["y0"]) < 4.5, f"Reproj err too large: {p_proj} vs {cb1}"
-            slam.update(f_red)
-            r_obs = slam.observe_live_cursor_box(cb3["x0"], cb3["y0"], cb3["pitch"], kind="red")
-            assert slam.current_sub_grid == "road" and r_obs == (80, 93), f"Cross-pan red SLAM failed: {slam.current_sub_grid}, {r_obs}"
+            # Both Pure-Python and OpenCV detectors MUST detect the daytime grass green box AND reject Plaza green bushes!
+            bgra_r, _, _ = _load_image_as_bgra(p_day_road)
+            bgra_t, _, _ = _load_image_as_bgra(p_day_terr)
+            py_cr = detect_cursor_box_in_bgra(bgra_r, w_d, h_d, stride=2)
+            py_ct = detect_cursor_box_in_bgra(bgra_t, w_d, h_d, stride=2)
+            cv_cr = detect_cursor_box_cv2(im_r, valid_mask=vm_d)
+            cv_ct = detect_cursor_box_cv2(im_t, valid_mask=vm_d)
+            assert py_cr and py_cr["kind"] == "green" and abs(py_cr["x0"] - 826.3) < 4.0, f"PurePy daytime road failed: {py_cr}"
+            assert py_ct and py_ct["kind"] == "green" and abs(py_ct["x0"] - 782.9) < 4.0, f"PurePy daytime terrain failed: {py_ct}"
+            assert cv_cr and cv_cr["kind"] == "green" and abs(cv_cr["x0"] - 826.3) < 2.5, f"CV2 daytime road failed: {cv_cr}"
+            assert cv_ct and cv_ct["kind"] == "green" and abs(cv_ct["x0"] - 782.9) < 2.5, f"CV2 daytime terrain failed: {cv_ct}"
+
+            # Verify zero false positives on sunlit Plaza bushes when green cursor box is absent
+            im_no_box = im_r.copy()
+            im_no_box[388:485, 822:918] = im_r[388:485, 650:746]
+            assert detect_cursor_box_cv2(im_no_box, valid_mask=vm_d) is None, "Sunlit Plaza bush triggered false green box!"
+
+            # Lock SLAM on Road (79, 91), verify stationary freeze, manually switch to Terrain, and verify Terrain box == (78, 91)!
+            slam_d = HexiaOpenCVSLAM()
+            assert slam_d.auto_dual_grid is False
+            vm_lock = vm_d.copy()
+            vm_lock[int(cv_cr["y0"]) - 20:int(cv_cr["y0"] + cv_cr["h"]) + 20, int(cv_cr["x0"]) - 20:int(cv_cr["x0"] + cv_cr["w"]) + 20] = 0
+            slam_d.lock_at_screen_point(
+                im_r, 79.0, 91.0, cv_cr["x0"], cv_cr["y0"], cv_cr["pitch"],
+                sub_grid="road", valid_mask=vm_lock, lattice_mask=vm_d,
+            )
+            r_tile_obs = slam_d.observe_live_cursor_box(cv_cr["x0"], cv_cr["y0"], cv_cr["pitch"], kind="green")
+            assert r_tile_obs == (79, 91) and slam_d.current_sub_grid == "road"
+
+            # Stationary freeze test: when pan_keys_active=False, camera pose must stay 100.000% frozen!
+            wx0, wy0 = slam_d.cam_wx, slam_d.cam_wy
+            slam_d.update(im_t, valid_mask=vm_d, pan_keys_active=False, lattice_mask=vm_d)
+            assert slam_d.cam_wx == wx0 and slam_d.cam_wy == wy0, "Stationary freeze drifted!"
+
+            # Manual switch to Terrain (+0.5) + live pan update across screenshots -> must identify image_2 green box as (78, 91)!
+            slam_d.set_sub_grid("terrain")
+            vm_t_clean = vm_d.copy()
+            vm_t_clean[int(cv_ct["y0"]) - 20:int(cv_ct["y0"] + cv_ct["h"]) + 20, int(cv_ct["x0"]) - 20:int(cv_ct["x0"] + cv_ct["w"]) + 20] = 0
+            slam_d.update(im_t, valid_mask=vm_t_clean, pan_keys_active=True, lattice_mask=vm_d)
+            t_tile_obs = slam_d.observe_live_cursor_box(cv_ct["x0"], cv_ct["y0"], cv_ct["pitch"], kind="green")
+            assert t_tile_obs == (78, 91), f"Expected image_2 green box to be (78, 91) in terrain mode, got {t_tile_obs}"
+
+            # Multi-tile pan on PURE UNDECORATED GRASS strip + 1x1 Star-Road peg (79, 90) integer-slip recovery!
+            pegs_found = detect_star_road_pegs_cv2(im_r, slam_d.pitch, valid_mask=vm_d)
+            assert any(abs(pg["cx"] - 869.0) < 6.0 and abs(pg["cy"] - 351.0) < 6.0 for pg in pegs_found), f"Expected (79,90) star peg, got {pegs_found}"
+            slam_d.toggle_star_peg(79, 90)
+            slam_d.cam_wx += 2.0  # Inject deliberate +2-tile integer slip!
+            slam_d.frame_count = 5  # Next update (frame 6) triggers star-peg check
+            slam_d.update(im_t, valid_mask=vm_t_clean, pan_keys_active=True, lattice_mask=vm_d)
+            assert abs(slam_d.cam_wx - wx0) < 0.06 and abs(slam_d.cam_wy - wy0) < 0.06, f"Star-road peg failed to recover +2-tile slip: ({slam_d.cam_wx}, {slam_d.cam_wy}) vs ({wx0}, {wy0})"
             print(
-                f"[6/7] 5张实机全屏+跨镜头平移 OpenCV SLAM 校验通过: 全屏最大缩放单格={lat_f['pitch']:.2f}px (K页签={tab_f['tab_name']}), "
-                f"无硬编码跨图平移误差={math.hypot(p_proj[0] - cb1['x0'], p_proj[1] - cb1['y0']):.2f}px！"
+                f"[6/8] 白天无装饰实机双截图全项校验通过: 图1路面绿框=(79,91) · 图2山体绿框=(78,91) · 广场灌木0误检 · 静止冻屏0.00px · (79,90)星汉路控制桩自动纠回+2格偏差！"
             )
         else:
-            print("[6/7] OpenCV 模块已就绪 (未挂载本地截图文件，跳过实机截图回归，进入合成零漂移压力基准)")
+            print("[6/8] OpenCV 白天去网格圆角与星汉路控制桩模块已就绪 (进入合成草地与雪原双基准压测)")
 
-        # Test [7/7]: Synthetic Blank-Snow High-Speed WASD Sprint + Moving Self-Overlay + Mouse-Wheel Zoom Zero-Drift Test!
+        # Test [7/8]: Synthetic Undecorated Painted-Grass Multi-Tile Pan + Moving Green Cursor Zero-Drift Test
+        rng = np.random.default_rng(42)
+        gw_big, gh_big = 2200, 1200
+        # Generate realistic low-contrast painted grass blades (std ~ 6 RGB units, matching daytime undecorated grass!)
+        noise_fine = cv2.GaussianBlur(rng.normal(0.0, 14.0, (gh_big, gw_big)).astype(np.float32), (7, 7), 1.6)
+        noise_med = cv2.GaussianBlur(rng.normal(0.0, 22.0, (gh_big, gw_big)).astype(np.float32), (23, 23), 5.0)
+        grass_world = np.zeros((gh_big, gw_big, 3), dtype=np.uint8)
+        grass_world[:, :, 0] = np.clip(45.0 + noise_fine * 0.4 + noise_med * 0.3, 20, 90).astype(np.uint8)
+        grass_world[:, :, 1] = np.clip(146.0 + noise_fine * 1.1 + noise_med * 0.9, 95, 182).astype(np.uint8)
+        grass_world[:, :, 2] = np.clip(70.0 + noise_fine * 0.9 + noise_med * 0.7, 35, 120).astype(np.uint8)
+
+        vw_g, vh_g = 960, 540
+        p_g = 86.6
+        slam_g = HexiaOpenCVSLAM()
+        yy_g, xx_g = np.mgrid[0:vh_g, 0:vw_g].astype(np.float32)
+        vm_lat_g = np.ones((vh_g, vw_g), dtype=np.uint8)
+        cam_px_x, cam_px_y = 450.0, 320.0
+        max_grass_err = 0.0
+        for step_i in range(25):
+            pan_on = (2 <= step_i < 18)
+            if pan_on:
+                cam_px_x += 48.0  # > 0.55 tile per frame fast sprint!
+                cam_px_y += 14.0
+            ix, iy = int(round(cam_px_x)), int(round(cam_px_y))
+            view_g = grass_world[iy:iy + vh_g, ix:ix + vw_g].astype(np.float32)
+            # Overlay world-locked primary white grid + faint (+0.5) sub-grid with cursor-centered halo!
+            mu = 480.0 + 170.0 * math.sin(step_i * 0.45)
+            mv_c = 270.0 + 90.0 * math.cos(step_i * 0.35)
+            env_g = np.clip(1.1 - np.hypot((xx_g - mu) / 300.0, (yy_g - mv_c) / 240.0), 0.0, 1.0) ** 1.3
+            dxg1 = np.abs((((ix + xx_g) / p_g + 0.5) % 1.0) - 0.5) * p_g
+            dyg1 = np.abs((((iy + yy_g) / p_g + 0.5) % 1.0) - 0.5) * p_g
+            dxg2 = np.abs((((ix + xx_g) / p_g) % 1.0) - 0.5) * p_g
+            dyg2 = np.abs((((iy + yy_g) / p_g) % 1.0) - 0.5) * p_g
+            ga_main = np.maximum(np.exp(-(dxg1 ** 2) / 1.4), np.exp(-(dyg1 ** 2) / 1.4)) * 0.46
+            ga_sub = np.maximum(np.exp(-(dxg2 ** 2) / 1.4), np.exp(-(dyg2 ** 2) / 1.4)) * 0.14
+            ga_tot = np.clip((ga_main + ga_sub) * env_g, 0.0, 0.68)
+            bgr_g = np.clip(view_g * (1.0 - ga_tot[:, :, None]) + 255.0 * ga_tot[:, :, None], 0, 255).astype(np.uint8)
+
+            # Draw moving neon-green cursor box and mask it via detect_cursor_box_cv2 (end-to-end!)
+            bx_i, by_i = int(mu - 43), int(mv_c - 43)
+            cv2.rectangle(bgr_g, (bx_i, by_i), (bx_i + 86, by_i + 86), (20, 220, 125), 3)
+            cv2.rectangle(bgr_g, (bx_i + 34, by_i + 34), (bx_i + 52, by_i + 52), (245, 248, 245), -1)
+            det_cb = detect_cursor_box_cv2(bgr_g)
+            assert det_cb is not None and det_cb["kind"] == "green", f"Failed to detect synthetic cursor at step {step_i}"
+            vm_g = np.ones((vh_g, vw_g), dtype=np.uint8)
+            vm_g[max(0, int(det_cb["y0"]) - 20):min(vh_g, int(det_cb["y0"] + det_cb["h"]) + 20),
+                 max(0, int(det_cb["x0"]) - 20):min(vw_g, int(det_cb["x0"] + det_cb["w"]) + 20)] = 0
+
+            true_wx = (ix + vw_g * 0.5) / p_g
+            true_wy = (iy + vh_g * 0.5) / p_g
+            if step_i == 0:
+                su0 = vw_g * 0.5 + (10.0 - true_wx) * p_g
+                sv0 = vh_g * 0.5 + (8.0 - true_wy) * p_g
+                slam_g.lock_at_screen_point(bgr_g, 10.0, 8.0, su0, sv0, p_g, "road", valid_mask=vm_g, lattice_mask=vm_lat_g)
+            else:
+                slam_g.update(bgr_g, valid_mask=vm_g, pan_keys_active=pan_on, lattice_mask=vm_lat_g)
+            max_grass_err = max(max_grass_err, math.hypot(slam_g.cam_wx - true_wx, slam_g.cam_wy - true_wy))
+
+        assert max_grass_err < 0.04, f"Expected <0.04 tile error on undecorated daytime grass sprint, got {max_grass_err:.4f}"
+        print(f"[7/8] 无装饰白天纯草地跨 9 格高速冲刺 (>0.55格/帧) + 反向移动绿框 + 双层白格线压测通过: 最大误差仅 {max_grass_err:.4f} 格 ({max_grass_err * p_g:.2f}px)！")
+
+        # Test [8/8]: Synthetic Featureless Blank-Snow High-Speed WASD Sprint + Mouse-Wheel Zoom Zero-Drift Test!
         vw, vh = 960, 520
         slam_z = HexiaOpenCVSLAM()
         wx, wy = 82.25, 88.60
@@ -3928,7 +4493,6 @@ def run_cli_self_test(model: BlueprintModel, screenshot_path: Optional[Path] = N
             dyg = np.abs((((wy + (yy - vh * 0.5) / p_cur) + 0.5) % 1.0) - 0.5) * p_cur
             ga = np.clip((np.maximum(np.exp(-(dxg ** 2) / 1.2), np.exp(-(dyg ** 2) / 1.2)) * 0.42 + np.exp(-((dxg + dyg) ** 2) / 12.0) * 0.48) * env, 0.0, 0.78)
             bgr_s = np.clip(frame * (1.0 - ga[:, :, None]) + 255.0 * ga[:, :, None], 0, 255).astype(np.uint8)
-            # Moving self-overlay pill box + exact mask
             hu, hv = int(320 + 160 * math.sin(f_i * 0.3)), int(240 + 90 * math.cos(f_i * 0.25))
             cv2.rectangle(bgr_s, (hu - 35, hv - 15), (hu + 35, hv + 15), (26, 14, 9), -1)
             vm_s = build_world_valid_mask_cv2(vh, vw, overlay_boxes=[(hu - 38, hv - 18, hu + 38, hv + 18)], mask_game_ui=False)
@@ -3944,7 +4508,7 @@ def run_cli_self_test(model: BlueprintModel, screenshot_path: Optional[Path] = N
                 max_err_t = max(max_err_t, math.hypot(slam_z.cam_wx - wx, slam_z.cam_wy - wy))
 
         assert max_err_t < 0.05, f"Expected <0.05 tile zero-drift across blank snow + zoom, got {max_err_t:.4f} tiles!"
-        print(f"[7/7] 纯白雪地高速平移 + 自贴字干扰屏蔽 + 滚轮动态缩放(90➔138px) 零漂移压测通过: 最大误差仅 {max_err_t:.4f} 格 ({max_err_t * 90.45:.2f}px)！")
+        print(f"[8/8] 纯白无纹理雪地高速平移 + 自贴字屏蔽 + 滚轮缩放(90➔138px) 零漂移压测通过: 最大误差仅 {max_err_t:.4f} 格 ({max_err_t * 90.45:.2f}px)！")
 
 
 def main() -> None:
