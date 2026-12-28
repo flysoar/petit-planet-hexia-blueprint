@@ -1032,6 +1032,300 @@ def extract_terrain_fft_features_cv2(bgr: Any, valid_mask: Any = None) -> Any:
     return feat
 
 
+# ==============================================================================
+# 1b. 全局定位：半格 Quad 外观地图（cvAutoTrack 式“当前画面 ↔ 全岛地图”绝对匹配）
+# ==============================================================================
+# 设计要点：
+# - 地图单位为 0.5 格的 Quad（规范路面坐标），路面网 (0.0) 与山体网 (+0.5) 的白线都恰好落在 Quad 边界上，
+#   因此取每个 Quad 内缩 22% 的中心区域平均 Lab 颜色即可完全避开白格线与十字圆角，两种模式共用同一张地图；
+# - 白格线给出精确的格内小数相位，全局地图匹配只负责“整数第几格”，每次匹配互相独立 → 误差不会累积；
+# - 地图在 Alt+B 锁定后自动生长（高置信时写入），并持久化到 tools/.hud_globalmap.npz。
+
+_GQ_INSET = 0.22        # Quad 内缩比例（避开白线 ±2px 与 14px 十字圆角）
+_GQ_LWT = 0.6           # Lab 中 L 通道权重（降低光照/高亮光晕影响）
+_GQ_TAU = 900.0         # 单 Quad 截断代价（≈30 个色差单位）
+_GQ_C_UNK = 0.30 * _GQ_TAU
+_GQ_EVID_LOCAL = 4.0 * _GQ_TAU
+_GQ_EVID_STRONG = 8.0 * _GQ_TAU
+_GQ_EVID_GLOBAL = 7.0 * _GQ_TAU
+
+
+def extract_view_quads_cv2(
+    bgr: Any,
+    valid_mask: Any,
+    cam_wx: float,
+    cam_wy: float,
+    pitch: float,
+) -> Optional[Dict[str, Any]]:
+    """
+    将当前屏幕按规范坐标切成 0.5 格 Quad，输出每个 Quad 中心区域的加权 Lab 均值 T[ny,nx,3] 与有效性 V[ny,nx]。
+    qx0/qy0 为模板左上角 Quad 的规范索引（Quad qx 覆盖世界 x∈[qx/2, (qx+1)/2]）。
+    """
+    if not HAS_CV2 or bgr is None or pitch < 24.0:
+        return None
+    h, w = bgr.shape[:2]
+    ds = max(1, min(4, int(pitch // 28.0)))
+    sw, sh = w // ds, h // ds
+    if valid_mask is not None:
+        vm_full = valid_mask if ds == 1 else cv2.resize(valid_mask, (sw, sh), interpolation=cv2.INTER_NEAREST)
+        vm_full = (vm_full > 0).astype(np.uint8)
+        rows = np.flatnonzero(vm_full.any(axis=1))
+        if rows.size == 0:
+            return None
+        y_cut = int(rows[-1]) + 1
+    else:
+        vm_full = np.ones((sh, sw), dtype=np.uint8)
+        y_cut = sh
+    small_full = cv2.resize(bgr, (sw, sh), interpolation=cv2.INTER_AREA) if ds > 1 else bgr
+    small = np.ascontiguousarray(small_full[:y_cut])
+    vm = np.ascontiguousarray(vm_full[:y_cut])
+
+    # 剔除白色网格细脊线 / 十字圆角亮斑像素（不参与均值）
+    opn = cv2.morphologyEx(small, cv2.MORPH_OPEN, _ONES_3X3 if ds >= 3 else _ELLIPSE_5X5)
+    mn_raw = cv2.min(cv2.min(small[:, :, 0], small[:, :, 1]), small[:, :, 2])
+    mn_opn = cv2.min(cv2.min(opn[:, :, 0], opn[:, :, 1]), opn[:, :, 2])
+    is_line = cv2.dilate((cv2.subtract(mn_raw, mn_opn) >= 8).astype(np.uint8), _ONES_3X3)
+    vm = cv2.bitwise_and(vm, 1 - is_line)
+
+    lab = cv2.cvtColor(small, cv2.COLOR_BGR2Lab)
+    lab = cv2.multiply(lab.astype(np.float32), np.array([_GQ_LWT, 1.0, 1.0, 0.0]))
+    vmf = vm.astype(np.float32)
+    integ = cv2.integral(lab * vmf[:, :, None])
+    integ_c = cv2.integral(vmf)
+
+    ps = pitch / ds
+    cx, cy = (w * 0.5) / ds, (h * 0.5) / ds
+    sh_c = small.shape[0]
+    qx_lo = int(math.ceil(2.0 * (cam_wx - cx / ps)))
+    qx_hi = int(math.floor(2.0 * (cam_wx + (sw - cx) / ps))) - 1
+    qy_lo = int(math.ceil(2.0 * (cam_wy - cy / ps)))
+    qy_hi = int(math.floor(2.0 * (cam_wy + (sh_c - cy) / ps))) - 1
+    if qx_hi < qx_lo + 3 or qy_hi < qy_lo + 3:
+        return None
+
+    qxs = np.arange(qx_lo, qx_hi + 1, dtype=np.float64)
+    qys = np.arange(qy_lo, qy_hi + 1, dtype=np.float64)
+    ins = 0.5 * _GQ_INSET
+    X0 = np.clip(np.round(cx + (qxs * 0.5 + ins - cam_wx) * ps), 0, sw).astype(np.int64)
+    X1 = np.clip(np.round(cx + ((qxs + 1.0) * 0.5 - ins - cam_wx) * ps), 0, sw).astype(np.int64)
+    Y0 = np.clip(np.round(cy + (qys * 0.5 + ins - cam_wy) * ps), 0, sh_c).astype(np.int64)
+    Y1 = np.clip(np.round(cy + ((qys + 1.0) * 0.5 - ins - cam_wy) * ps), 0, sh_c).astype(np.int64)
+
+    def box(I: Any) -> Any:
+        return I[np.ix_(Y1, X1)] - I[np.ix_(Y0, X1)] - I[np.ix_(Y1, X0)] + I[np.ix_(Y0, X0)]
+
+    cnt = box(integ_c)
+    sums = box(integ)
+    area = (Y1 - Y0)[:, None].astype(np.float64) * (X1 - X0)[None, :].astype(np.float64)
+    V = ((cnt >= 0.72 * area) & (area >= 6.0)).astype(np.float32)
+    T = (sums / np.maximum(cnt, 1.0)[:, :, None]).astype(np.float32)
+
+    # 每个 Quad 的“自身可区分度” D：与它左右/上下相邻 1 整格 Quad 的截断色差均值。
+    # 匹配时以 D 为零点 → 无特征草地上“错位重叠”的期望得分≈0，不会因为与已知区重叠更多而被偏好。
+    Dsum = np.zeros_like(V)
+    Dcnt = np.zeros_like(V)
+    for ax in (0, 1):
+        if T.shape[ax] <= 2:
+            continue
+        if ax == 1:
+            a, b, va, vb = T[:, 2:], T[:, :-2], V[:, 2:], V[:, :-2]
+        else:
+            a, b, va, vb = T[2:], T[:-2], V[2:], V[:-2]
+        both = va * vb
+        d = np.minimum(((a - b) ** 2).sum(axis=2), _GQ_TAU) * both
+        if ax == 1:
+            Dsum[:, 2:] += d
+            Dsum[:, :-2] += d
+            Dcnt[:, 2:] += both
+            Dcnt[:, :-2] += both
+        else:
+            Dsum[2:] += d
+            Dsum[:-2] += d
+            Dcnt[2:] += both
+            Dcnt[:-2] += both
+    has = Dcnt > 0
+    D = np.where(has, Dsum / np.maximum(Dcnt, 1.0), 0.0).astype(np.float32)
+    if np.any(has & (V > 0)):
+        D[~has] = float(np.median(D[has & (V > 0)]))
+    return {"qx0": qx_lo, "qy0": qy_lo, "T": T, "V": V, "D": D}
+
+
+class GlobalQuadMap:
+    """全岛 0.5 格 Quad 外观地图 + 绝对整数格匹配器（线程安全由调用方 HexiaOpenCVSLAM._lock 保证）。"""
+
+    QX0 = -48           # 覆盖规范格 X ∈ [-24, 193)
+    QY0 = -48           # 覆盖规范格 Y ∈ [-24, 164)
+    QW = 434
+    QH = 376
+    NMAX = 6.0
+
+    def __init__(self) -> None:
+        self.desc = np.zeros((self.QH, self.QW, 3), dtype=np.float32)
+        self.cnt = np.zeros((self.QH, self.QW), dtype=np.float32)
+        self.dirty = False
+        self.known_quads = 0
+
+    def clear(self) -> None:
+        self.desc[:] = 0.0
+        self.cnt[:] = 0.0
+        self.known_quads = 0
+        self.dirty = True
+
+    @property
+    def known_tiles(self) -> int:
+        return self.known_quads // 4
+
+    def _robust(self, T: Any, V: Any, D: Any, px: int, py: int) -> Tuple[float, float, float]:
+        """得分 s = Σ_已知 [min(d², τ) − D]（越小越好；未知 Quad 贡献 0），返回 (s, 已知数, 原始截断代价和)。"""
+        th, tw = V.shape
+        Ms = self.desc[py:py + th, px:px + tw]
+        Ks = (self.cnt[py:py + th, px:px + tw] > 0).astype(np.float32)
+        d2 = np.minimum(((T - Ms) ** 2).sum(axis=2), _GQ_TAU)
+        known = V * Ks
+        raw = float((d2 * known).sum())
+        s = raw - float((D * known).sum())
+        return s, float(known.sum()), raw
+
+    def match(self, view: Dict[str, Any], radius_tiles: Optional[int] = 4) -> Dict[str, Any]:
+        """在预测位置 ±radius_tiles 整格内（None=全图）搜索最佳整数格偏移 (dx, dy)。"""
+        T, V = view["T"], view["V"]
+        D = view.get("D")
+        if D is None:
+            D = np.full_like(V, _GQ_C_UNK)
+        th, tw = V.shape
+        nV = float(V.sum())
+        if nV < 30.0 or self.known_quads < 40:
+            return {"ok": False, "reason": "empty", "dx": 0, "dy": 0, "evidence": 0.0, "n_known": 0.0}
+        px0 = int(view["qx0"]) - self.QX0
+        py0 = int(view["qy0"]) - self.QY0
+        if tw > self.QW or th > self.QH:
+            return {"ok": False, "reason": "oob", "dx": 0, "dy": 0, "evidence": 0.0, "n_known": 0.0}
+
+        cands: List[Tuple[float, int, int, float, float]] = []
+        if radius_tiles is not None:
+            R = int(radius_tiles)
+            for ky in range(-R, R + 1):
+                py = py0 + 2 * ky
+                if py < 0 or py > self.QH - th:
+                    continue
+                for kx in range(-R, R + 1):
+                    px = px0 + 2 * kx
+                    if px < 0 or px > self.QW - tw:
+                        continue
+                    s, n_k, raw = self._robust(T, V, D, px, py)
+                    cands.append((s, kx, ky, n_k, raw))
+            evid_need = _GQ_EVID_LOCAL
+        else:
+            K = (self.cnt > 0).astype(np.float32)
+            M = self.desc * K[:, :, None]
+            MM = (self.desc ** 2).sum(axis=2) * K
+            VT = T * V[:, :, None]
+            VTT = (T ** 2).sum(axis=2) * V
+            mt = lambda img, tpl: cv2.matchTemplate(np.ascontiguousarray(img), np.ascontiguousarray(tpl), cv2.TM_CCORR)
+            N = mt(K, V)
+            ssd = mt(K, VTT) + mt(MM, V)
+            for c in range(3):
+                ssd -= 2.0 * mt(M[:, :, c], VT[:, :, c])
+            # 预筛：非截断 SSD − ΣD（与精排得分同向），取前 64 个候选精排
+            cost = ssd - mt(K, (D * V).astype(np.float32))
+            valid = N >= max(24.0, 0.30 * nV)
+            par = np.zeros_like(valid)
+            par[(py0 % 2)::2, (px0 % 2)::2] = True
+            valid &= par
+            if not np.any(valid):
+                return {"ok": False, "reason": "few_known", "dx": 0, "dy": 0, "evidence": 0.0, "n_known": 0.0}
+            cost[~valid] = np.inf
+            flat = cost.ravel()
+            k_top = int(min(64, np.count_nonzero(valid)))
+            idxs = np.argpartition(flat, k_top - 1)[:k_top]
+            for idx in idxs:
+                py, px = divmod(int(idx), cost.shape[1])
+                s, n_k, raw = self._robust(T, V, D, px, py)
+                cands.append((s, (px - px0) // 2, (py - py0) // 2, n_k, raw))
+            evid_need = _GQ_EVID_GLOBAL
+
+        if len(cands) < 2:
+            return {"ok": False, "reason": "few_known", "dx": 0, "dy": 0, "evidence": 0.0, "n_known": 0.0}
+        cands.sort(key=lambda c: c[0])
+        s1, kx1, ky1, n1, raw1 = cands[0]
+        s2 = cands[1][0]
+        evidence = s2 - s1
+        mean_known_cost = raw1 / max(1.0, n1)
+        out = {
+            "dx": int(kx1), "dy": int(ky1), "s1": s1, "s2": s2, "evidence": float(evidence),
+            "n_known": n1, "nV": nV, "mean_cost": float(mean_known_cost),
+        }
+        if n1 < max(24.0, 0.30 * nV):
+            out.update(ok=False, reason="few_known")
+        elif mean_known_cost > 0.30 * _GQ_TAU:
+            out.update(ok=False, reason="mismatch")
+        elif evidence < evid_need:
+            out.update(ok=False, reason="ambiguous")
+        else:
+            out.update(ok=True, reason="ok")
+        return out
+
+    def integrate(self, view: Dict[str, Any], dx: int = 0, dy: int = 0, unknown_only: bool = False) -> int:
+        """把当前画面 Quad 写入地图（规范坐标再平移 dx,dy 整格）。返回写入的 Quad 数。"""
+        T, V = view["T"], view["V"]
+        th, tw = V.shape
+        px = int(view["qx0"]) + 2 * int(dx) - self.QX0
+        py = int(view["qy0"]) + 2 * int(dy) - self.QY0
+        mx0, my0 = max(0, px), max(0, py)
+        mx1, my1 = min(self.QW, px + tw), min(self.QH, py + th)
+        if mx1 <= mx0 or my1 <= my0:
+            return 0
+        tx0, ty0 = mx0 - px, my0 - py
+        Ts = T[ty0:ty0 + (my1 - my0), tx0:tx0 + (mx1 - mx0)]
+        Vs = V[ty0:ty0 + (my1 - my0), tx0:tx0 + (mx1 - mx0)] > 0
+        Dm = self.desc[my0:my1, mx0:mx1]
+        Cm = self.cnt[my0:my1, mx0:mx1]
+        sel = Vs & (Cm <= 0) if unknown_only else Vs
+        n_sel = int(np.count_nonzero(sel))
+        if n_sel == 0:
+            return 0
+        new_known = int(np.count_nonzero(sel & (Cm <= 0)))
+        n_new = np.minimum(Cm + 1.0, self.NMAX)
+        if unknown_only:
+            n_new = np.ones_like(Cm)
+        upd = sel[:, :, None]
+        Dm[:] = np.where(upd, Dm + (Ts - Dm) / n_new[:, :, None], Dm)
+        Cm[:] = np.where(sel, n_new, Cm)
+        self.known_quads += new_known
+        self.dirty = True
+        return n_sel
+
+    def save(self, path: Path) -> bool:
+        try:
+            tmp = path.with_name(path.stem + ".tmp.npz")
+            np.savez_compressed(
+                tmp, desc=self.desc.astype(np.float16), cnt=self.cnt.astype(np.uint8),
+                qx0=self.QX0, qy0=self.QY0, ver=1,
+            )
+            tmp.replace(path)
+            self.dirty = False
+            return True
+        except Exception:
+            return False
+
+    def load(self, path: Path) -> bool:
+        try:
+            with np.load(path) as d:
+                desc = d["desc"].astype(np.float32)
+                cnt = d["cnt"].astype(np.float32)
+                if desc.shape != self.desc.shape or cnt.shape != self.cnt.shape:
+                    return False
+                if int(d["qx0"]) != self.QX0 or int(d["qy0"]) != self.QY0:
+                    return False
+            self.desc[:] = desc
+            self.cnt[:] = cnt
+            self.known_quads = int(np.count_nonzero(self.cnt > 0))
+            self.dirty = False
+            return True
+        except Exception:
+            return False
+
+
 class HexiaOpenCVSLAM:
     """
     无小地图版 cvAutoTrack · 屏幕中心位姿空间关键帧视觉 SLAM 引擎（无装饰白天草地 + 星汉路控制桩增强版）：
@@ -1062,6 +1356,21 @@ class HexiaOpenCVSLAM:
         self.last_mode: str = "idle"
         self.last_resp: float = 0.0
         self._lock = threading.RLock()
+
+        # ---- 1b. 全局绝对定位（Quad 外观地图）----
+        self.gmap: Optional[GlobalQuadMap] = GlobalQuadMap() if HAS_CV2 else None
+        self.gmap_enabled: bool = True
+        self._gm_suspended: bool = False          # Alt+B 与地图冲突时暂停自动纠偏，等待用户 Alt+L / 清图
+        self._gm_pending: Optional[Tuple[Tuple[int, int], int]] = None
+        self._gm_since_conf_tiles: float = 0.0    # 距上次高置信匹配累计移动格数
+        self._gm_fast_since_conf: bool = False    # 上次高置信匹配后是否出现过“可能滑格”的快速移动
+        self._gm_conf_frame: int = 0
+        self._gm_still_frames: int = 0
+        self._gm_lost_steps: int = 0
+        self.gm_state: Dict[str, Any] = {
+            "status": "off", "reason": "", "evidence": 0.0, "known_tiles": 0,
+            "fixes": 0, "last_fix": None, "steps": 0, "conflict": None,
+        }
 
     @property
     def sub_grid_offset(self) -> float:
@@ -1265,9 +1574,207 @@ class HexiaOpenCVSLAM:
             "cam_wy": self.cam_wy,
             "pitch": self.pitch,
             "feat": feat,
+            "f": self.frame_count,
         })
         if len(self.keyframes) > self.max_keyframes:
             self.keyframes.pop(1)  # Always retain Keyframe #0 (primary anchor!)
+
+    # ------------------------------------------------------------------
+    # 1b. 全局绝对定位：每次评估都与持久化 Quad 地图做“整数格”绝对匹配 → 误差永不累积
+    # ------------------------------------------------------------------
+    def _gm_publish(self, status: str, r: Optional[Dict[str, Any]] = None) -> None:
+        st = self.gm_state
+        st["status"] = status
+        if r is not None:
+            st["evidence"] = float(r.get("evidence", 0.0))
+            st["reason"] = str(r.get("reason", ""))
+        st["known_tiles"] = self.gmap.known_tiles if self.gmap is not None else 0
+
+    def _gm_conf_reset(self) -> None:
+        self._gm_since_conf_tiles = 0.0
+        self._gm_fast_since_conf = False
+        self._gm_conf_frame = self.frame_count
+        self._gm_pending = None
+        self._gm_lost_steps = 0
+
+    def _gm_apply_shift(self, dx: int, dy: int) -> None:
+        """整格纠偏：旧关键帧可能建立在滑格位姿上，会把位姿拉回错误位置 → 全部丢弃，由纠正后的位姿重新生长。"""
+        self.cam_wx += float(dx)
+        self.cam_wy += float(dy)
+        self.keyframes = []
+        self.vel_wx = 0.0
+        self.vel_wy = 0.0
+
+    def gm_track_motion(self, step_tiles: float, mode: str) -> None:
+        self._gm_since_conf_tiles += step_tiles
+        if step_tiles > 0.45 or (mode == "vel_lattice" and math.hypot(self.vel_wx, self.vel_wy) > 0.2):
+            self._gm_fast_since_conf = True
+
+    def _global_step(self, bgr: Any, valid_mask: Any, stationary: bool) -> Optional[Tuple[int, int]]:
+        """返回已执行的整格纠偏 (dx, dy)；无纠偏返回 None。调用方需持有 self._lock。"""
+        gm = self.gmap
+        if gm is None or not self.gmap_enabled:
+            return None
+        if self._gm_suspended:
+            self._gm_publish("conflict")
+            return None
+        view = extract_view_quads_cv2(bgr, valid_mask, self.cam_wx, self.cam_wy, self.pitch)
+        if view is None:
+            self._gm_publish("noview")
+            return None
+        chain_ok = (not self._gm_fast_since_conf) and self._gm_since_conf_tiles < 40.0
+        if gm.known_quads < 40:
+            if chain_ok:
+                gm.integrate(view, unknown_only=True)
+            self._gm_publish("survey" if chain_ok else "unmapped")
+            return None
+
+        use_full = self._gm_lost_steps >= 6
+        r = gm.match(view, radius_tiles=None if use_full else 4)
+        self.gm_state["steps"] += 1
+        if r["ok"]:
+            off = (int(r["dx"]), int(r["dy"]))
+            if off == (0, 0):
+                gm.integrate(view)
+                self._gm_conf_reset()
+                self._gm_publish("ok", r)
+                return None
+            if chain_ok and r["evidence"] < _GQ_EVID_STRONG:
+                # 相对链可信（慢速移动、未出现可能滑格的快速移动）时，弱证据不足以推翻它
+                self._gm_pending = None
+                self._gm_publish("ambiguous", r)
+                return None
+            if chain_ok:
+                need = 1 if stationary else 3
+            else:
+                need = 1 if (stationary and r["evidence"] >= _GQ_EVID_STRONG and not use_full) else 2
+            cnt = self._gm_pending[1] + 1 if (self._gm_pending is not None and self._gm_pending[0] == off) else 1
+            self._gm_pending = (off, cnt)
+            if cnt >= need:
+                self._gm_apply_shift(off[0], off[1])
+                self._gm_conf_reset()
+                self.gm_state["fixes"] += 1
+                self.gm_state["last_fix"] = off
+                self._gm_publish("fix", r)
+                return off
+            self._gm_publish("verify", r)
+            return None
+
+        self._gm_pending = None
+        reason = r.get("reason", "")
+        if reason in ("few_known", "empty", "oob"):
+            if chain_ok:
+                gm.integrate(view, unknown_only=True)
+            self._gm_lost_steps = 0
+            self._gm_publish("survey" if chain_ok else "unmapped", r)
+        elif reason == "ambiguous":
+            if chain_ok:
+                gm.integrate(view, unknown_only=True)
+            self._gm_publish("ambiguous", r)
+        else:
+            self._gm_lost_steps += 1
+            self._gm_publish("lost" if self._gm_lost_steps >= 6 else "mismatch", r)
+        return None
+
+    def _gm_on_lock(self, bgr: Any, valid_mask: Any) -> Dict[str, Any]:
+        """Alt+B 锁定后：若地图强烈认为位置应偏移整格 → 报告冲突并暂停自动纠偏；否则写入地图。"""
+        gm = self.gmap
+        self._gm_conf_reset()
+        self._gm_suspended = False
+        self.gm_state["conflict"] = None
+        if gm is None or not self.gmap_enabled:
+            return {}
+        view = extract_view_quads_cv2(bgr, valid_mask, self.cam_wx, self.cam_wy, self.pitch)
+        if view is None:
+            self._gm_publish("noview")
+            return {}
+        if gm.known_quads >= 40:
+            r = gm.match(view, radius_tiles=3)
+            if r["ok"] and (r["dx"], r["dy"]) != (0, 0):
+                self._gm_suspended = True
+                self.gm_state["conflict"] = (int(r["dx"]), int(r["dy"]))
+                self._gm_publish("conflict", r)
+                return {"map_conflict": (int(r["dx"]), int(r["dy"]))}
+        gm.integrate(view)
+        self._gm_publish("ok")
+        return {}
+
+    def clear_global_map(self) -> None:
+        with self._lock:
+            if self.gmap is not None:
+                self.gmap.clear()
+            self._gm_suspended = False
+            self.gm_state["conflict"] = None
+            self._gm_conf_reset()
+            self._gm_publish("survey" if self.active else "off")
+
+    def global_relocalize(
+        self,
+        bgr: Any,
+        valid_mask: Any = None,
+        lattice_mask: Any = None,
+    ) -> Dict[str, Any]:
+        """Alt+L：不需要输入锚点坐标，直接在整张已测绘地图里搜索当前画面所在的绝对位置。"""
+        if not HAS_CV2 or bgr is None or self.gmap is None:
+            return {"ok": False, "reason": "no_cv2"}
+        with self._lock:
+            gm = self.gmap
+            if gm.known_quads < 40:
+                return {"ok": False, "reason": "map_empty"}
+            self.view_h, self.view_w = bgr.shape[:2]
+            lmask = valid_mask if lattice_mask is None else lattice_mask
+            lat = detect_white_grid_lattice_cv2(bgr, valid_mask=lmask, known_pitch=None, check_zoom=True)
+            if lat["ok"]:
+                self.pitch = float(lat["pitch"])
+            elif not self.active:
+                return {"ok": False, "reason": "no_lattice"}
+            old = (self.cam_wx, self.cam_wy)
+            if not self.active:
+                ys, xs = np.nonzero(gm.cnt > 0)
+                self.cam_wx = (float(np.mean(xs)) + gm.QX0) * 0.5 + 0.25
+                self.cam_wy = (float(np.mean(ys)) + gm.QY0) * 0.5 + 0.25
+            if lat["ok"]:
+                self._snap_center_pose_to_lattice(lat, weight=1.0)
+            view = extract_view_quads_cv2(bgr, valid_mask, self.cam_wx, self.cam_wy, self.pitch)
+            if view is None:
+                self.cam_wx, self.cam_wy = old
+                return {"ok": False, "reason": "noview"}
+            r = gm.match(view, radius_tiles=None)
+            if not r["ok"]:
+                # 画面网格相位与用户手选的路面/山体模式不符？（只提示，绝不自动切换）
+                alt = extract_view_quads_cv2(bgr, valid_mask, self.cam_wx + 0.5, self.cam_wy + 0.5, self.pitch)
+                r_alt = gm.match(alt, radius_tiles=None) if alt is not None else {"ok": False}
+                self.cam_wx, self.cam_wy = old
+                if r_alt.get("ok"):
+                    want = "terrain" if self.current_sub_grid == "road" else "road"
+                    return {"ok": False, "reason": "wrong_mode", "want_sub_grid": want, "evidence": r_alt["evidence"]}
+                return {"ok": False, "reason": r.get("reason", "mismatch"), "evidence": r.get("evidence", 0.0)}
+            self.cam_wx += float(r["dx"])
+            self.cam_wy += float(r["dy"])
+            moved = (self.cam_wx - old[0], self.cam_wy - old[1]) if self.active else None
+            self.active = True
+            self.vel_wx = self.vel_wy = 0.0
+            self._glide_frames = 0
+            self.keyframes.clear()
+            self.zoom_cands.clear()
+            feat = extract_terrain_fft_features_cv2(bgr, valid_mask=valid_mask)
+            self._add_keyframe(feat)
+            self.prev_feat = feat
+            self.last_mode = "global_reloc"
+            self.last_resp = 1.0
+            self._gm_suspended = False
+            self.gm_state["conflict"] = None
+            self._gm_conf_reset()
+            view2 = extract_view_quads_cv2(bgr, valid_mask, self.cam_wx, self.cam_wy, self.pitch)
+            if view2 is not None:
+                gm.integrate(view2)
+            self.gm_state["fixes"] += 1
+            self.gm_state["last_fix"] = None
+            self._gm_publish("fix", r)
+            return {
+                "ok": True, "evidence": float(r["evidence"]), "pitch": self.pitch,
+                "cam": (self.cam_wx, self.cam_wy), "moved": moved,
+            }
 
     def lock_at_screen_point(
         self,
@@ -1315,7 +1822,9 @@ class HexiaOpenCVSLAM:
             self.prev_feat = feat
             self.last_mode = "init"
             self.last_resp = 1.0
-            return {"ok": True, "pitch": self.pitch, "lattice_ok": bool(lat["ok"])}
+            out = {"ok": True, "pitch": self.pitch, "lattice_ok": bool(lat["ok"])}
+            out.update(self._gm_on_lock(bgr, valid_mask))
+            return out
 
     def observe_live_cursor_box(
         self,
@@ -1364,6 +1873,17 @@ class HexiaOpenCVSLAM:
             gy = round(self.cam_wy + (screen_by0 - self.view_h * 0.5) / self.pitch - off)
             return (int(gx), int(gy))
 
+    def _frozen_result(self, bgr: Any, valid_mask: Any) -> Dict[str, Any]:
+        """镜头静止：位姿冻结；前 6 帧逐帧 + 之后每 20 帧做一次全局绝对校验（停下即自动纠正整格漂移）。"""
+        self._gm_still_frames += 1
+        sf = self._gm_still_frames
+        mode = "frozen_idle"
+        if self.gmap is not None and (sf <= 6 or sf % 20 == 0):
+            if self._global_step(bgr, valid_mask, stationary=True) is not None:
+                mode = "global_fix"
+        self.last_mode = mode
+        return {"ok": True, "mode": mode, "resp": 1.0, "kfs": len(self.keyframes)}
+
     def update(
         self,
         bgr: Any,
@@ -1395,11 +1915,12 @@ class HexiaOpenCVSLAM:
                     self.vel_wy = 0.0
 
             is_stationary_freeze = (pan_keys_active is False and self._glide_frames == 0)
+            if not is_stationary_freeze:
+                self._gm_still_frames = 0
 
             do_zoom_probe = (self.frame_count % 5 == 0) or (len(self.zoom_cands) > 0)
             if is_stationary_freeze and not do_zoom_probe:
-                self.last_mode = "frozen_idle"
-                return {"ok": True, "mode": "frozen_idle", "resp": 1.0, "kfs": len(self.keyframes)}
+                return self._frozen_result(bgr, valid_mask)
 
             lat = detect_white_grid_lattice_cv2(
                 bgr, valid_mask=lmask, known_pitch=self.pitch, check_zoom=do_zoom_probe
@@ -1458,12 +1979,10 @@ class HexiaOpenCVSLAM:
                 else:
                     self.zoom_cands.clear()
                     if is_stationary_freeze:
-                        self.last_mode = "frozen_idle"
-                        return {"ok": True, "mode": "frozen_idle", "resp": 1.0, "kfs": len(self.keyframes)}
+                        return self._frozen_result(bgr, valid_mask)
                     lat = detect_white_grid_lattice_cv2(bgr, valid_mask=lmask, known_pitch=self.pitch, check_zoom=False)
             elif is_stationary_freeze:
-                self.last_mode = "frozen_idle"
-                return {"ok": True, "mode": "frozen_idle", "resp": 1.0, "kfs": len(self.keyframes)}
+                return self._frozen_result(bgr, valid_mask)
 
             feat = extract_terrain_fft_features_cv2(bgr, valid_mask=valid_mask)
             feat_energy = float(np.std(feat))
@@ -1548,6 +2067,11 @@ class HexiaOpenCVSLAM:
                 self.vel_wx = 0.0
                 self.vel_wy = 0.0
 
+            self.gm_track_motion(math.hypot(inst_vx, inst_vy), mode)
+            if self.gmap is not None and (self.frame_count % 2 == 0 or self._gm_pending is not None):
+                if self._global_step(bgr, valid_mask, stationary=False) is not None:
+                    mode = "global_fix"
+
             if feat_energy >= 0.18 and best_resp >= 0.22:
                 min_kf_dist = 1e9
                 for kf in self.keyframes:
@@ -1587,6 +2111,19 @@ class HexiaOpenCVSLAM:
                     if isinstance(it, (list, tuple)) and len(it) == 2
                 ]
             return False
+
+
+def _gm_status_tag(gm_s: Dict[str, Any]) -> str:
+    """把 HexiaOpenCVSLAM.gm_state 转成角标短文本。"""
+    st = str(gm_s.get("status", "off"))
+    if st == "fix" and gm_s.get("last_fix"):
+        fx, fy = gm_s["last_fix"]
+        return f"🌐纠偏({fx:+d},{fy:+d})"
+    return {
+        "ok": "🌐✓绝对定位", "fix": "🌐✓已重定位", "verify": "🌐核验中", "ambiguous": "🌐特征不足",
+        "survey": "🌐测绘中", "unmapped": "🌐未测绘区", "mismatch": "🌐不符", "lost": "🌐丢失·全图搜索",
+        "conflict": "🌐与锚点冲突", "noview": "",
+    }.get(st, "")
 
 
 class BackgroundVisionWorker:
@@ -1819,6 +2356,7 @@ class BackgroundVisionWorker:
                     "mode": res.get("mode", self.slam.last_mode),
                     "resp": res.get("resp", self.slam.last_resp),
                     "kfs": res.get("kfs", self.slam.keyframe_count),
+                    "gm": dict(self.slam.gm_state),
                 }
 
             elapsed = time.perf_counter() - t_start
@@ -2807,7 +3345,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
 
     scr_w = root.winfo_screenwidth()
     scr_h = root.winfo_screenheight()
-    win_w, win_h = 556, 720
+    win_w, win_h = 556, 746
     root.geometry(f"{win_w}x{win_h}+{max(20, scr_w - win_w - 22)}+18")
     root.overrideredirect(True)
 
@@ -2833,6 +3371,28 @@ def start_overlay_app(model: BlueprintModel) -> None:
     if isinstance(saved_store.get("_vis_tracker"), dict):
         vis_tracker.load_dict(saved_store["_vis_tracker"])
         vis_tracker.auto_dual_grid = False
+
+    # ---- 全局 Quad 地图持久化（tools/.hud_globalmap.npz）----
+    gmap_path = Path(__file__).resolve().parent / ".hud_globalmap.npz"
+    gmap_obj: Optional[GlobalQuadMap] = getattr(vis_tracker, "gmap", None)
+    if gmap_obj is not None and gmap_path.exists():
+        if gmap_obj.load(gmap_path):
+            vis_tracker.gm_state["known_tiles"] = gmap_obj.known_tiles
+
+    def save_global_map(blocking: bool = False) -> None:
+        if gmap_obj is None or not gmap_obj.dirty:
+            return
+        with vis_tracker._lock:
+            snap_map = GlobalQuadMap.__new__(GlobalQuadMap)
+            snap_map.desc = gmap_obj.desc.copy()
+            snap_map.cnt = gmap_obj.cnt.copy()
+            snap_map.known_quads = gmap_obj.known_quads
+            snap_map.dirty = True
+            gmap_obj.dirty = False
+        if blocking:
+            snap_map.save(gmap_path)
+        else:
+            threading.Thread(target=snap_map.save, args=(gmap_path,), daemon=True).start()
 
     def save_store() -> None:
         try:
@@ -2960,6 +3520,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
                 (122, MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, 0x42, "promote_hover_anchor"),  # Alt + Shift + B: 当前指向格设为锚点
                 (121, MOD_ALT | MOD_NOREPEAT, 0x54, "toggle_subgrid"),                # Alt + T: 手动切换双网格(路面0.0 ⇄ 山体+0.5)
                 (123, MOD_ALT | MOD_NOREPEAT, 0x4D, "toggle_star_peg"),               # Alt + M: 登记/取消 1x1 星汉路控制桩
+                (124, MOD_ALT | MOD_NOREPEAT, 0x4C, "global_relocalize"),             # Alt + L: 全局地图绝对重定位（无需输入坐标）
                 (102, MOD_ALT | MOD_NOREPEAT, 0x28, "next"),                          # Alt + Down: 下一行
                 (103, MOD_ALT | MOD_NOREPEAT, 0x26, "prev"),                          # Alt + Up: 上一行
                 (104, MOD_ALT | MOD_NOREPEAT, 0x52, "speak"),                         # Alt + R: 语音重播
@@ -3157,6 +3718,24 @@ def start_overlay_app(model: BlueprintModel) -> None:
         font=("Consolas", 8, "bold")
     )
     lbl_anchor_tag.pack(side="right")
+
+    # Row 2b: 🌐 全局地图（绝对定位，消除 WASD 整格漂移）
+    lbl_gmap = None
+    if HAS_CV2:
+        v_row_gm = tk.Frame(vis_card, bg="#131c2e")
+        v_row_gm.pack(fill="x", pady=(2, 1))
+        tk.Button(
+            v_row_gm, text="🌐全局重定位(Alt+L)", bg="#7c3aed", fg="#ffffff", bd=0, padx=6, pady=1,
+            font=("Microsoft YaHei UI", 8, "bold"), command=lambda: trigger_action("global_relocalize"),
+        ).pack(side="left")
+        lbl_gmap = tk.Label(
+            v_row_gm, text="🗺️已测绘 0 格", bg="#131c2e", fg="#c4b5fd", font=("Microsoft YaHei UI", 8, "bold"),
+        )
+        lbl_gmap.pack(side="left", padx=6)
+        tk.Button(
+            v_row_gm, text="清图", bg="#1e293b", fg="#94a3b8", bd=0, padx=4, pady=1,
+            font=("Microsoft YaHei UI", 8), command=lambda: trigger_action("clear_global_map"),
+        ).pack(side="right")
 
     lbl_calib_status = tk.Label(
         vis_card, text="", bg="#131c2e", fg="#fde047", anchor="w", justify="left",
@@ -3582,7 +4161,13 @@ def start_overlay_app(model: BlueprintModel) -> None:
                     fps_v = snap.get("fps", 0.0)
                     mode_v = snap.get("mode", "")
                     freeze_tag = "🔒冻屏" if mode_v == "frozen_idle" else f"锚帧×{kfs}"
-                    lbl_mode_badge.configure(text=f"🚀 {fps_v:.0f}FPS · {freeze_tag}")
+                    gm_s = snap.get("gm") or {}
+                    gm_tag = _gm_status_tag(gm_s)
+                    lbl_mode_badge.configure(text=f"🚀 {fps_v:.0f}FPS · {freeze_tag}{(' · ' + gm_tag) if gm_tag else ''}")
+                    if lbl_gmap is not None and gm_s:
+                        lbl_gmap.configure(
+                            text=f"🗺️已测绘 {int(gm_s.get('known_tiles', 0))} 格 · 自动纠偏 {int(gm_s.get('fixes', 0))} 次"
+                        )
                 elif grabber.available:
                     if app_state["auto_pan_track"]:
                         pw, ph = 320, 240
@@ -4037,6 +4622,12 @@ def start_overlay_app(model: BlueprintModel) -> None:
                             app_state["calib_status_msg"] = (
                                 f"✅ {how_lbl} ({ax},{ay}) · 单格={vis_tracker.pitch:.1f}px [{sub_lbl}] · 静止0漂移+草地追踪已启动！"
                             )
+                            mc = lock_res.get("map_conflict")
+                            if mc:
+                                app_state["calib_status_msg"] = (
+                                    f"⚠️ 已按锚点 ({ax},{ay}) 锁定，但🌐全局地图认为这里应是 ({ax + mc[0]},{ay + mc[1]})！"
+                                    f"锚点没填错→点【清图】重建地图；锚点可能错→按 Alt+L 采用地图位置。（期间暂停自动纠偏）"
+                                )
                             save_store()
                             redraw_ar_mesh(force=True)
                             if app_state["auto_tts"]:
@@ -4101,6 +4692,84 @@ def start_overlay_app(model: BlueprintModel) -> None:
                     bg_vision.paused = False
                     bg_vision.start()
             refresh_ui()
+
+        elif act == "global_relocalize":
+            if not (HAS_CV2 and bg_vision is not None and hasattr(vis_tracker, "global_relocalize")):
+                app_state["calib_status_msg"] = "⚠️ 全局重定位需要 OpenCV + Windows（请运行 .bat 自动安装）"
+                refresh_ui()
+                return
+            bg_vision.paused = True
+            was_mesh = (str(mesh_win.state()) != "withdrawn")
+            was_probe = (str(probe_win.state()) != "withdrawn")
+            if was_mesh:
+                mesh_win.withdraw()
+            if was_probe:
+                probe_win.withdraw()
+            if was_mesh or was_probe:
+                root.update_idletasks()
+                time.sleep(0.030)
+            try:
+                ov_now = get_overlay_ignore_boxes(0, 0)
+                full_bgr = bg_vision.grab_fullscreen_bgr_once(grabber)
+                if full_bgr is None:
+                    app_state["calib_status_msg"] = "❌ 屏幕画面抓取失败，请确认游戏处于【无边框窗口化】"
+                else:
+                    vmask = build_world_valid_mask_cv2(scr_h, scr_w, overlay_boxes=ov_now)
+                    vmask_rl = vmask
+                    u, v = get_system_cursor_pos(root)
+                    c_rl = detect_cursor_box_cv2(full_bgr, valid_mask=vmask, prefer_uv=(float(u), float(v)))
+                    if c_rl is not None:
+                        vmask_rl = vmask.copy()
+                        vmask_rl[
+                            max(0, int(c_rl["y0"]) - 20):min(scr_h, int(c_rl["y0"] + c_rl["h"]) + 20),
+                            max(0, int(c_rl["x0"]) - 20):min(scr_w, int(c_rl["x0"] + c_rl["w"]) + 20),
+                        ] = 0
+                    rl = vis_tracker.global_relocalize(full_bgr, valid_mask=vmask_rl, lattice_mask=vmask)
+                    if rl.get("ok"):
+                        app_state["coord_mode"] = "visual"
+                        app_state["probe_enabled"] = True
+                        app_state["ar_mesh_enabled"] = True
+                        app_state["gps_follow_cursor"] = True
+                        app_state["last_probe_sig"] = None
+                        app_state["last_mesh_sig"] = None
+                        cwx, cwy = rl["cam"]
+                        mv = rl.get("moved")
+                        mv_txt = f" · 修正 ({mv[0]:+.0f},{mv[1]:+.0f}) 格" if mv and (abs(mv[0]) + abs(mv[1])) >= 0.5 else ""
+                        app_state["calib_status_msg"] = (
+                            f"🌐 全局重定位成功：屏幕中心≈({cwx:.1f},{cwy:.1f}){mv_txt} · 置信 {rl['evidence'] / _GQ_TAU:.0f}"
+                        )
+                        save_store()
+                        if app_state["auto_tts"]:
+                            tts.speak("全局重定位成功")
+                    else:
+                        why = rl.get("reason", "")
+                        tips = {
+                            "map_empty": "地图还是空的：先用 Alt+B 锁定一次，再慢速平移镜头把要施工的区域扫一遍",
+                            "no_lattice": "没检测到白色网格线：请按 K 进入建造模式（显示白格）再按 Alt+L",
+                            "wrong_mode": (
+                                f"画面网格相位与当前手选模式不符 → 请切到【"
+                                f"{'⛰️山体/水域' if rl.get('want_sub_grid') == 'terrain' else '🛣️路面/家具'}】模式后再按 Alt+L"
+                            ),
+                            "ambiguous": "画面特征不足（大片纯草地）：把镜头移到有河流/广场/悬崖/道路的地方再按 Alt+L",
+                            "few_known": "当前画面基本不在已测绘区域：移到测绘过的区域，或用 Alt+B 重新锁定",
+                            "mismatch": "当前画面与地图不符（地形改动很大或不在已测绘区）：请用 Alt+B 重新锁定",
+                        }
+                        app_state["calib_status_msg"] = f"⚠️ 全局重定位失败：{tips.get(why, why)}"
+            finally:
+                bg_vision.paused = False
+                bg_vision.start()
+                if was_mesh or app_state.get("ar_mesh_enabled"):
+                    redraw_ar_mesh(force=True)
+            refresh_ui()
+
+        elif act == "clear_global_map":
+            if hasattr(vis_tracker, "clear_global_map"):
+                vis_tracker.clear_global_map()
+                save_global_map(blocking=False)
+                app_state["calib_status_msg"] = (
+                    "🗑️ 已清空🌐全局地图 · 将以当前锁定位置重新测绘（请慢速平移镜头扫一遍施工区域）"
+                )
+                refresh_ui()
 
         elif act == "calib_point_4":
             u, v = get_system_cursor_pos(root)
@@ -4250,15 +4919,26 @@ def start_overlay_app(model: BlueprintModel) -> None:
         sync_vision_overlay_boxes()
         bg_vision.start()
 
+    def autosave_global_map() -> None:
+        try:
+            save_global_map(blocking=False)
+        finally:
+            root.after(15000, autosave_global_map)
+
     root.after(60, refresh_ui)
     root.after(150, lambda: redraw_ar_mesh(force=True))
     root.after(40, poll_hotkey_queue)
     root.after(80, poll_visual_and_probe)
+    root.after(15000, autosave_global_map)
     try:
         root.mainloop()
     finally:
         if bg_vision is not None:
             bg_vision.stop()
+        try:
+            save_global_map(blocking=True)
+        except Exception:
+            pass
 
 
 # ==============================================================================
@@ -4285,7 +4965,7 @@ def _load_image_as_bgra(img_path: Path) -> Tuple[bytes, int, int]:
 
 
 def run_cli_self_test(model: BlueprintModel, screenshot_path: Optional[Path] = None) -> None:
-    tot_steps = 8 if HAS_CV2 else 5
+    tot_steps = 10 if HAS_CV2 else 5
     print(f"[1/{tot_steps}] 蓝图加载校验: {model.map_w}×{model.map_h} 网格, {len(model.zones)} 个施工区 (OpenCV={'已启用' if HAS_CV2 else '未安装'})")
 
     # Test 2: Blueprint Dual-Grid Straddle Warning Check
@@ -4399,10 +5079,10 @@ def run_cli_self_test(model: BlueprintModel, screenshot_path: Optional[Path] = N
             slam_d.update(im_t, valid_mask=vm_t_clean, pan_keys_active=True, lattice_mask=vm_d)
             assert abs(slam_d.cam_wx - wx0) < 0.06 and abs(slam_d.cam_wy - wy0) < 0.06, f"Star-road peg failed to recover +2-tile slip: ({slam_d.cam_wx}, {slam_d.cam_wy}) vs ({wx0}, {wy0})"
             print(
-                f"[6/8] 白天无装饰实机双截图全项校验通过: 图1路面绿框=(79,91) · 图2山体绿框=(78,91) · 广场灌木0误检 · 静止冻屏0.00px · (79,90)星汉路控制桩自动纠回+2格偏差！"
+                f"[6/{tot_steps}] 白天无装饰实机双截图全项校验通过: 图1路面绿框=(79,91) · 图2山体绿框=(78,91) · 广场灌木0误检 · 静止冻屏0.00px · (79,90)星汉路控制桩自动纠回+2格偏差！"
             )
         else:
-            print("[6/8] OpenCV 白天去网格圆角与星汉路控制桩模块已就绪 (进入合成草地与雪原双基准压测)")
+            print(f"[6/{tot_steps}] OpenCV 白天去网格圆角与星汉路控制桩模块已就绪 (进入合成草地与雪原双基准压测)")
 
         # Test [7/8]: Synthetic Undecorated Painted-Grass Multi-Tile Pan + Moving Green Cursor Zero-Drift Test
         rng = np.random.default_rng(42)
@@ -4463,7 +5143,7 @@ def run_cli_self_test(model: BlueprintModel, screenshot_path: Optional[Path] = N
             max_grass_err = max(max_grass_err, math.hypot(slam_g.cam_wx - true_wx, slam_g.cam_wy - true_wy))
 
         assert max_grass_err < 0.04, f"Expected <0.04 tile error on undecorated daytime grass sprint, got {max_grass_err:.4f}"
-        print(f"[7/8] 无装饰白天纯草地跨 9 格高速冲刺 (>0.55格/帧) + 反向移动绿框 + 双层白格线压测通过: 最大误差仅 {max_grass_err:.4f} 格 ({max_grass_err * p_g:.2f}px)！")
+        print(f"[7/{tot_steps}] 无装饰白天纯草地跨 9 格高速冲刺 (>0.55格/帧) + 反向移动绿框 + 双层白格线压测通过: 最大误差仅 {max_grass_err:.4f} 格 ({max_grass_err * p_g:.2f}px)！")
 
         # Test [8/8]: Synthetic Featureless Blank-Snow High-Speed WASD Sprint + Mouse-Wheel Zoom Zero-Drift Test!
         vw, vh = 960, 520
@@ -4508,7 +5188,154 @@ def run_cli_self_test(model: BlueprintModel, screenshot_path: Optional[Path] = N
                 max_err_t = max(max_err_t, math.hypot(slam_z.cam_wx - wx, slam_z.cam_wy - wy))
 
         assert max_err_t < 0.05, f"Expected <0.05 tile zero-drift across blank snow + zoom, got {max_err_t:.4f} tiles!"
-        print(f"[8/8] 纯白无纹理雪地高速平移 + 自贴字屏蔽 + 滚轮缩放(90➔138px) 零漂移压测通过: 最大误差仅 {max_err_t:.4f} 格 ({max_err_t * 90.45:.2f}px)！")
+        print(f"[8/{tot_steps}] 纯白无纹理雪地高速平移 + 自贴字屏蔽 + 滚轮缩放(90➔138px) 零漂移压测通过: 最大误差仅 {max_err_t:.4f} 格 ({max_err_t * 90.45:.2f}px)！")
+
+        # Test [9/10]: 🌐 全局 Quad 地图 · 实机截图（整格误差自动纠回 / Alt+L 免坐标重定位 / 模式不符提示 / Alt+B 冲突 / 存取）
+        if p_day_road.exists() and p_day_terr.exists():
+            slam_m = HexiaOpenCVSLAM()
+            r_l = slam_m.lock_at_screen_point(
+                im_r, 79.0, 91.0, cv_cr["x0"], cv_cr["y0"], cv_cr["pitch"],
+                sub_grid="road", valid_mask=vm_lock, lattice_mask=vm_d,
+            )
+            assert slam_m.gmap is not None and slam_m.gmap.known_tiles >= 80 and "map_conflict" not in r_l, r_l
+            tw0, th0 = slam_m.cam_wx, slam_m.cam_wy
+            slam_m.set_sub_grid("terrain")
+            for inj in [(3, -2), (-4, 1), (1, 1), (-2, -3)]:
+                # 模拟相对追踪链整体滑格（关键帧一起错位），停下后第 1 帧即应被全局地图纠回
+                slam_m.apply_pan_delta(-inj[0] * slam_m.pitch, -inj[1] * slam_m.pitch)
+                slam_m._gm_still_frames = 0
+                res_m = slam_m.update(im_t, valid_mask=vm_t_clean, pan_keys_active=False, lattice_mask=vm_d)
+                assert res_m["mode"] == "global_fix", f"Global map failed to fix injected {inj}: {slam_m.gm_state}"
+                assert abs(slam_m.cam_wx - tw0) < 0.02 and abs(slam_m.cam_wy - th0) < 0.02, f"Bad fix for {inj}"
+            fresh = HexiaOpenCVSLAM()
+            fresh.gmap = slam_m.gmap
+            rl_bad = fresh.global_relocalize(im_t, valid_mask=vm_t_clean, lattice_mask=vm_d)
+            assert (not rl_bad["ok"]) and rl_bad.get("reason") == "wrong_mode" and rl_bad.get("want_sub_grid") == "terrain", rl_bad
+            assert fresh.current_sub_grid == "road" and not fresh.active, "Relocalize must never auto-switch Road/Terrain!"
+            fresh.set_sub_grid("terrain")
+            rl_ok = fresh.global_relocalize(im_t, valid_mask=vm_t_clean, lattice_mask=vm_d)
+            assert rl_ok["ok"] and abs(fresh.cam_wx - tw0) < 0.02 and abs(fresh.cam_wy - th0) < 0.02, rl_ok
+            assert fresh.observe_live_cursor_box(cv_ct["x0"], cv_ct["y0"], cv_ct["pitch"], kind="green") == (78, 91)
+            slam_m.set_sub_grid("road")
+            r_c = slam_m.lock_at_screen_point(
+                im_r, 81.0, 91.0, cv_cr["x0"], cv_cr["y0"], cv_cr["pitch"],
+                sub_grid="road", valid_mask=vm_lock, lattice_mask=vm_d,
+            )
+            assert r_c.get("map_conflict") == (-2, 0), f"Expected Alt+B map conflict (-2,0), got {r_c}"
+            wx_c = slam_m.cam_wx
+            slam_m._gm_still_frames = 0
+            slam_m.update(im_r, valid_mask=vm_lock, pan_keys_active=False, lattice_mask=vm_d)
+            assert slam_m.cam_wx == wx_c, "Auto-correction must pause while Alt+B conflicts with the map"
+            import tempfile
+            with tempfile.TemporaryDirectory() as td_m:
+                p_m = Path(td_m) / ".hud_globalmap.npz"
+                assert slam_m.gmap.save(p_m)
+                gm2 = GlobalQuadMap()
+                assert gm2.load(p_m) and gm2.known_quads == slam_m.gmap.known_quads
+                v_chk = extract_view_quads_cv2(im_r, vm_lock, tw0 + 2.0, th0 - 1.0, slam_m.pitch)
+                r_chk = gm2.match(v_chk, radius_tiles=4)
+                assert r_chk["ok"] and (r_chk["dx"], r_chk["dy"]) == (-2, 1), r_chk
+            print(
+                f"[9/{tot_steps}] 🌐全局地图·实机截图校验通过: 4 次注入整格滑移(含关键帧同错)停下首帧即纠回 · "
+                f"Alt+L 免坐标重定位误差<0.02格 + 模式不符只提示不自动切 · Alt+B 冲突(-2,0)检出并暂停纠偏 · 地图存取一致！"
+            )
+        else:
+            print(f"[9/{tot_steps}] 🌐全局地图模块已就绪 (未找到实机截图，跳过实机部分)")
+
+        # Test [10/10]: 🌐 合成整岛蓝图世界：Alt+B → 慢速测绘 → 高速 WASD 冲刺 + 注入相对链整格滑移 → 停下自动纠回
+        e6 = model.editions.get("v6") or {}
+        mw_s, mh_s = model.map_w, model.map_h
+        elev_s = np.array(e6.get("elev", [1] * (mw_s * mh_s)), dtype=np.int32).reshape(mh_s, mw_s)
+        water_s = np.array(e6.get("water", [0] * (mw_s * mh_s)), dtype=np.int32).reshape(mh_s, mw_s)
+        road_s = np.array(e6.get("road", [0] * (mw_s * mh_s)), dtype=np.int32).reshape(mh_s, mw_s)
+        tcol = np.zeros((mh_s, mw_s, 3), np.float32)
+        tcol[:] = (70, 150, 85)
+        tcol += elev_s[:, :, None] * np.array([4.0, 9.0, 6.0], np.float32)
+        for rk, rc in {1: (150, 160, 170), 2: (90, 140, 190), 3: (120, 120, 125), 4: (60, 200, 230),
+                       5: (170, 190, 200), 6: (80, 110, 150), 7: (110, 170, 210)}.items():
+            tcol[road_s == rk] = rc
+        tcol[water_s > 0] = (205, 150, 70)
+        rng_w = np.random.default_rng(7)
+        NWz = 1024
+        nz_w = cv2.GaussianBlur(rng_w.normal(0, 16, (NWz, NWz)).astype(np.float32), (7, 7), 1.6)
+        nz_w += cv2.GaussianBlur(rng_w.normal(0, 22, (NWz, NWz)).astype(np.float32), (25, 25), 6.0)
+        Ws, Hs, Ps = 1100, 620, 62.0
+        yy_w, xx_w = np.mgrid[0:Hs, 0:Ws].astype(np.float32)
+        chan_w = np.array([0.35, 0.9, 0.6], np.float32)
+
+        def render_world(cwx: float, cwy: float, cur_t: Tuple[int, int]) -> Any:
+            xs_w = cwx + (np.arange(Ws) - Ws * 0.5) / Ps
+            ys_w = cwy + (np.arange(Hs) - Hs * 0.5) / Ps
+            txs = np.clip(np.floor(xs_w).astype(int), 0, mw_s - 1)
+            tys = np.clip(np.floor(ys_w).astype(int), 0, mh_s - 1)
+            img_w = tcol[tys[:, None], txs[None, :]]
+            nzv = nz_w[(np.round(ys_w * Ps).astype(int) % NWz)[:, None], (np.round(xs_w * Ps).astype(int) % NWz)[None, :]]
+            img_w = img_w + nzv[:, :, None] * chan_w
+            cu_w = Ws * 0.5 + (cur_t[0] + 0.5 - cwx) * Ps
+            cv_w = Hs * 0.5 + (cur_t[1] + 0.5 - cwy) * Ps
+            env_w = np.clip(1.1 - np.hypot((xx_w - cu_w) / 380.0, (yy_w - cv_w) / 300.0), 0.0, 1.0) ** 1.3
+            dxw = np.abs(((xs_w + 0.5) % 1.0) - 0.5) * Ps
+            dyw = np.abs(((ys_w + 0.5) % 1.0) - 0.5) * Ps
+            ga_w = np.maximum(np.exp(-(dxw[None, :] ** 2) / 1.4), np.exp(-(dyw[:, None] ** 2) / 1.4)) * 0.46 * env_w
+            out_w = np.clip(img_w * (1 - ga_w[:, :, None]) + 255.0 * ga_w[:, :, None], 0, 255).astype(np.uint8)
+            bx_w, by_w = int(round(cu_w - Ps * 0.5)), int(round(cv_w - Ps * 0.5))
+            cv2.rectangle(out_w, (bx_w, by_w), (bx_w + int(Ps), by_w + int(Ps)), (20, 220, 125), 3)
+            return out_w
+
+        def world_mask(fr_w: Any) -> Any:
+            vm_w = np.ones(fr_w.shape[:2], np.uint8)
+            c_w = detect_cursor_box_cv2(fr_w)
+            if c_w is not None:
+                vm_w[max(0, int(c_w["y0"]) - 20):int(c_w["y0"] + c_w["h"]) + 20,
+                     max(0, int(c_w["x0"]) - 20):int(c_w["x0"] + c_w["w"]) + 20] = 0
+            return vm_w
+
+        slam_w = HexiaOpenCVSLAM()
+        lat_w = np.ones((Hs, Ws), np.uint8)
+        cam_w = [79.37, 90.79]
+        f_w0 = render_world(cam_w[0], cam_w[1], (79, 91))
+        slam_w.lock_at_screen_point(
+            f_w0, 79.0, 91.0, Ws * 0.5 + (79 - cam_w[0]) * Ps, Hs * 0.5 + (91 - cam_w[1]) * Ps, Ps, "road",
+            valid_mask=world_mask(f_w0), lattice_mask=lat_w,
+        )
+        kt_lock = slam_w.gm_state["known_tiles"]
+        plan_w: List[Tuple[float, float, bool]] = []
+        for (sdx, sdy, sn, span) in [
+            (0.3, 0.0, 26, True), (0.0, -0.3, 26, True), (-0.3, 0.0, 52, True), (0.0, 0.3, 26, True), (0.3, 0.0, 26, True),
+            (0.0, 0.0, 6, False),
+        ]:
+            plan_w += [(sdx, sdy, span)] * sn
+        n_surv = len(plan_w)
+        for (sdx, sdy, sn, span) in [
+            (1.1, 0.35, 12, True), (0.0, 0.0, 8, False), (-1.2, -0.5, 12, True), (0.0, 0.0, 8, False),
+            (-0.8, 0.5, 10, True), (0.0, 0.0, 8, False),
+        ]:
+            plan_w += [(sdx, sdy, span)] * sn
+        slips_w = {n_surv + 5: (1, 0), n_surv + 9: (0, -2), n_surv + 26: (-3, 1), n_surv + 50: (2, 2)}
+        max_survey_err = 0.0
+        stop_errs: List[float] = []
+        for i_w, (sdx, sdy, span) in enumerate(plan_w, start=1):
+            cam_w[0] += sdx
+            cam_w[1] += sdy
+            cur_w = (int(math.floor(cam_w[0] + 2.3 * math.sin(i_w * 0.2))), int(math.floor(cam_w[1] + 1.7 * math.cos(i_w * 0.15))))
+            fr_w = render_world(cam_w[0], cam_w[1], cur_w)
+            if i_w in slips_w:
+                slam_w.apply_pan_delta(-slips_w[i_w][0] * slam_w.pitch, -slips_w[i_w][1] * slam_w.pitch)
+            slam_w.update(fr_w, valid_mask=world_mask(fr_w), pan_keys_active=span, lattice_mask=lat_w)
+            err_w = math.hypot(slam_w.cam_wx - cam_w[0], slam_w.cam_wy - cam_w[1])
+            if i_w <= n_surv:
+                max_survey_err = max(max_survey_err, err_w)
+            if (not span) and (i_w == len(plan_w) or plan_w[i_w][2]) and i_w > n_surv:
+                stop_errs.append(err_w)
+        kt_end = slam_w.gm_state["known_tiles"]
+        assert max_survey_err < 0.05, f"Survey drifted/false-fixed: {max_survey_err:.4f}"
+        assert kt_end >= kt_lock + 300, f"Global map did not grow during survey: {kt_lock} -> {kt_end}"
+        assert len(stop_errs) == 3 and max(stop_errs) < 0.05, f"Injected slips not corrected at stops: {stop_errs}"
+        assert slam_w.gm_state["fixes"] >= 4, slam_w.gm_state
+        print(
+            f"[10/{tot_steps}] 🌐合成整岛蓝图世界: 慢速测绘 {kt_lock}➔{kt_end} 格(误差<{max_survey_err:.3f}格) · "
+            f"1.1~1.3格/帧高速冲刺 + 4 次注入整格滑移 → 全部自动纠回, 每次停下误差 {max(stop_errs):.3f} 格！"
+        )
 
 
 def main() -> None:

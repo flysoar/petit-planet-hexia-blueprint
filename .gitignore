@@ -1,2 +1,4 @@
 tools/.hud_progress.json
 __pycache__/
+tools/.hud_globalmap.npz
+tools/.hud_globalmap.tmp.npz
