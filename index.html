@@ -120,6 +120,36 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
   padding: 10px 12px; border-radius: 8px; background: var(--secondary);
   font-size: 12px; color: var(--secondary-fg); line-height: 1.6;
 }
+.cat-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: 8px 10px; border-radius: 10px; background: var(--secondary);
+  border: 1px solid var(--border); margin-top: 8px;
+}
+.cat-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+  border: 1px solid var(--border); background: var(--card); color: var(--fg);
+  cursor: pointer; transition: transform .1s, border-color .15s, box-shadow .15s;
+}
+.cat-chip:hover { transform: translateY(-1px); border-color: var(--primary); }
+.cat-chip.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.25);
+  background: var(--primary); color: var(--primary-fg);
+}
+.cat-dot {
+  width: 12px; height: 12px; border-radius: 3px; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 9px; font-weight: 800;
+  flex-shrink: 0;
+}
+.cat-summary-wrap {
+  display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px;
+}
+.cat-mini-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 600;
+  border: 1px solid var(--border); background: var(--secondary); color: var(--fg);
+}
 </style>
 </head>
 <body>
@@ -150,15 +180,18 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
         <div class="row-left">
           <span style="font-size:12px;font-weight:700;">🔀 双轨地形方案：</span>
           <div id="editionSwitch" class="edition-box">
-            <button id="btnEdV6" data-edition="v6" class="btn active">🌊🏔️ 进阶山水美学版 (v6.0 曲水叠瀑·有机山水)</button>
-            <button id="btnEdV5" data-edition="v5" class="btn">📐 省力方正速建版 (v5.0 原版直边)</button>
+            <button id="btnEdV6" data-edition="v6" class="btn active">🌊🏔️ 进阶山水美学版 (v6.1 全岛软装植物 + Dual-Grid微调)</button>
+            <button id="btnEdV5" data-edition="v5" class="btn">📐 省力方正速建版 (v5.0 原版直边 + 软装)</button>
           </div>
-          <label class="check-label" title="在主图与26×20微距图上描边标出 v6.0 相比 v5.0 重塑的地形与水系方块">
-            <input id="chkDiff" type="checkbox" />✨ 描边高亮山水改造格
+          <label class="check-label" title="针对已完成地形水域路线的玩家：在主图与大样图上用青金框标出仅 82 格为消除家具/植物半格红框而做的补铲微调点(T1~T8)">
+            <input id="chkTweaks" type="checkbox" checked />🔧 描边82格装修补铲微调(T1~T8)
+          </label>
+          <label class="check-label" title="在主图与26×20微距图上描边标出 v6 相比 v5 重塑的地形与水系方块">
+            <input id="chkDiff" type="checkbox" />✨ 描边v6山水改造格
           </label>
         </div>
         <div class="row-left">
-          <span id="editionStatsBadge" class="badge-sec mono">地形折角曲率 22.2% (×2.9) · 水系曲率 27.0% (×3.5) · 17格叠瀑</span>
+          <span id="editionStatsBadge" class="badge-sec mono">12大类软装 782 格 · 22个实机小栖地 · 装修补铲仅 82 格</span>
         </div>
       </div>
 
@@ -169,15 +202,21 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
       <div class="divider row">
         <div id="modeSwitch" class="row-left">
           <button data-mode="all" class="btn active">🗺️ 2F齐平太阳朋克生活城全景</button>
+          <button data-mode="decor" class="btn" style="border-color:#0d9488;font-weight:700;">🪑🌿 12大类家具·装饰·植物装修图</button>
           <button data-mode="eco" class="btn">🦋🐟 生态刷新&amp;清洁能源图</button>
           <button data-mode="road" class="btn">🛣️ 路网+4桥拱门+36逐层坡</button>
           <button data-mode="excel" class="btn">🏔️ 层高方块数格图(广场=2F)</button>
         </div>
         <div class="row-left">
+          <label class="check-label" title="在全景与大样图中显示逐格12大类家具与植物摆位"><input id="chkCatTiles" type="checkbox" checked />🪑显示逐格家具植物</label>
           <button id="dlMainBtn" class="btn">📸 导出主图 PNG</button>
           <button id="dlMicroBtn" class="btn">📐 导出微距方块 PNG</button>
         </div>
       </div>
+
+      <!-- 12 Broad Categories Filter & Game Rule Readout Bar -->
+      <div id="decorCatBar" class="cat-bar"></div>
+      <div id="decorCatRuleTip" class="sub" style="margin-top:5px;padding:0 4px;font-size:11.5px;"></div>
 
       <div class="divider row">
         <div class="row-left">
@@ -198,7 +237,7 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
         </div>
         <div class="row-left">
           <label class="check-label"><input id="chkYards" type="checkbox" checked />街区/院落框</label>
-          <label class="check-label"><input id="chkDecor" type="checkbox" checked />市集/休息/生态块</label>
+          <label class="check-label"><input id="chkDecor" type="checkbox" />区域功能标签框</label>
           <label class="check-label"><input id="chkPhotos" type="checkbox" checked />📷打卡机位</label>
           <label class="check-label"><input id="chkChunks" type="checkbox" checked />A1~L13区块网</label>
         </div>
@@ -213,7 +252,7 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
       <!-- Left: Full Planet Map -->
       <div class="card" style="display:flex;flex-direction:column;gap:12px;">
         <div class="row" style="font-size:12px;color:var(--muted);">
-          <span id="hoverReadout" class="mono">移动或点击主图查看任意方块坐标、层高与「距2F中心广场边缘格数」</span>
+          <span id="hoverReadout" class="mono">移动或点击主图查看任意方块坐标、层高、12大类家具植物与「距2F中心广场边缘格数」</span>
           <span class="mono">2F广场 X=79..98, Y=64..90 · 中轴 X=89</span>
         </div>
 
@@ -223,13 +262,20 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
 
         <div class="divider" style="margin-top:0;display:flex;flex-direction:column;gap:8px;">
           <div class="legend">
-            <strong style="color:var(--muted);">☀️🌱 齐平与山水层级：</strong>
-            <span class="legend-item"><span class="swatch" style="background:#A3D070;border:1px solid #4d7c0f"></span><b>2F 广场齐平主城</b>(星环/大风车田/莲瓣镜湖岛/果林)</span>
-            <span class="legend-item"><span class="swatch" style="background:#b1e291"></span><b>1F 真下沉街区 &amp; 1F 月牙海湾缓坡</b></span>
-            <span class="legend-item"><span class="swatch" style="background:#ea580c"></span>🏪商业市集</span>
-            <span class="legend-item"><span class="swatch" style="background:#d97706"></span>☕生活休息驿</span>
-            <span class="legend-item"><span class="swatch" style="background:#10b981"></span>🌱鱼菜温室&amp;书吧</span>
-            <span class="legend-item"><span class="swatch" style="background:#f43f5e;border:2px solid #fde047"></span>BA1~BA4 桥拱门(3F跨1F路)</span>
+            <strong style="color:var(--muted);">🪑🌿 12大类实机软装植物：</strong>
+            <span class="legend-item"><span class="swatch" style="background:#15803d"></span><b>树</b> 乔木花树/松竹</span>
+            <span class="legend-item"><span class="swatch" style="background:#65a30d"></span><b>果</b> 3×3果树林</span>
+            <span class="legend-item"><span class="swatch" style="background:#10b981"></span><b>灌</b> 灌木绿篱(75负荷)</span>
+            <span class="legend-item"><span class="swatch" style="background:#ec4899"></span><b>花</b> 花卉/杂交花(75负荷)</span>
+            <span class="legend-item"><span class="swatch" style="background:#0284c7"></span><b>椅</b> 休闲座椅/躺椅</span>
+            <span class="legend-item"><span class="swatch" style="background:#d97706"></span><b>桌</b> 桌几/阳伞桌</span>
+            <span class="legend-item"><span class="swatch" style="background:#ea580c"></span><b>摊</b> 市集摊铺/炊具</span>
+            <span class="legend-item"><span class="swatch" style="background:#eab308"></span><b>灯</b> 路灯/景观灯</span>
+            <span class="legend-item"><span class="swatch" style="background:#78716c"></span><b>栏</b> 栅栏/花拱门</span>
+            <span class="legend-item"><span class="swatch" style="background:#7c3aed"></span><b>景</b> 大型景观/亭台</span>
+            <span class="legend-item"><span class="swatch" style="background:#0d9488"></span><b>盆</b> 盆栽/工坊器物</span>
+            <span class="legend-item"><span class="swatch" style="background:#e11d48"></span><b>饰</b> 街景导视/音砖</span>
+            <span class="legend-item"><span class="swatch" style="background:transparent;border:2px solid #06b6d4"></span><b>青框</b>=82格装修补铲微调</span>
           </div>
           <div class="legend" style="padding-top:6px;border-top:1px solid var(--border);">
             <strong style="color:var(--muted);">🛣️ 七色零负荷路面：</strong>
@@ -249,25 +295,25 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
         <div class="card" style="display:flex;flex-direction:column;gap:10px;">
           <div class="row">
             <div>
-              <h2>🔍 局部逐格方块大样图（26×20 格照抄网）</h2>
+              <h2>🔍 局部逐格方块大样图（26×20 格装修&amp;地形照抄网）</h2>
               <div id="microRangeText" class="sub mono">X: 63..88 · Y: 100..119</div>
             </div>
             <div class="row-left">
-              <span id="microEditionBadge" class="badge-sec mono">v6.0 山水美学版 · 2=广场层</span>
-              <a id="microHudBtn" href="./hud.html" class="btn btn-sm active" style="background:#ea580c;border-color:#ea580c;color:#fff;" title="将当前查看的区域直接送入单屏置顶画中画 HUD 逐行报数施工">📌 送入单屏 HUD</a>
+              <span id="microEditionBadge" class="badge-sec mono">v6.1 软装升级版 · 2=广场层</span>
+              <a id="microHudBtn" href="./hud.html" class="btn btn-sm active" style="background:#ea580c;border-color:#ea580c;color:#fff;" title="将当前查看的区域直接送入单屏置顶画中画 HUD 逐行报数施工（支持仅摆软装植物或仅补铲82格微调）">📌 送入单屏 HUD</a>
             </div>
           </div>
           <div class="micro-wrap" style="aspect-ratio:26 / 20;">
             <canvas id="microCanvas"></canvas>
           </div>
           <div class="legend" style="font-size:11px;">
-            <span><b style="color:#ea580c;">市</b>=商业市集摊</span>
-            <span><b style="color:#d97706;">憩</b>=生活休息区</span>
-            <span><b style="color:#10b981;">光</b>=鱼菜充能坊</span>
-            <span><b style="color:#e11d48;">拱</b>=3F高架桥门</span>
-            <span><b>坡</b>=+1F合规坡</span>
-            <span><b>鱼/▼/~</b>=鱼湖/叠瀑/曲渠</span>
-            <span><b>1~10</b>=实机海拔层</span>
+            <span><b style="color:#15803d;">树/果/灌/花</b>=植物4大类</span>
+            <span><b style="color:#0284c7;">椅/桌/摊/灯</b>=软装设施</span>
+            <span><b style="color:#7c3aed;">栏/景/盆/饰</b>=围栏地标器物</span>
+            <span><b style="color:#06b6d4;">青框</b>=装修微调格</span>
+            <span><b style="color:#e11d48;">拱/桥/坡</b>=桥阶</span>
+            <span><b>鱼/▼/~</b>=水系</span>
+            <span><b>1~10</b>=实机层高</span>
           </div>
         </div>
 
@@ -278,8 +324,12 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
           </div>
           <h2 id="cardTitle" style="margin-top:8px;">🏪 商业街区① · 真·下沉式蓝集装箱市集 &amp; 2F骑楼街</h2>
           <div id="cardCoords" class="meta-grid"></div>
+          <div id="cardCatSummaryBox" style="margin-top:10px;font-size:12px;">
+            <div style="font-weight:600;">🪑🌿 本区逐格已布设「家具·装饰·植物大类」统计：</div>
+            <div id="cardCatPills" class="cat-summary-wrap"></div>
+          </div>
           <div style="margin-top:10px;font-size:12px;">
-            <div id="cardDecorHeading" style="font-weight:600;">🛠️ 区域过渡衔接 &amp; 真实家具配单：</div>
+            <div id="cardDecorHeading" style="font-weight:600;">🛠️ 区域过渡衔接 &amp; 真实家具/小栖地配单：</div>
             <p id="cardDecor" class="sub" style="font-size:12px;line-height:1.6;"></p>
           </div>
           <div class="divider" style="font-size:12px;">
@@ -293,18 +343,57 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
     <!-- Built-in Reference Construction Handbook Tabs -->
     <div class="card">
       <div class="row">
-        <h2>📋 双轨照抄施工与山水美学升级速查总册（v6.0 进阶山水 × v5.0 省力速建）</h2>
+        <h2>📋 全岛软装植物大类、22个实机小栖地 &amp; 地形微调照抄总册（100% 对齐实机规则）</h2>
         <div id="refTabs" class="tabs-bar">
-          <button data-tab="v6landscape" class="btn active">🌊🏔️ v6.0 八大山水美学升级 &amp; 倒角口诀</button>
-          <button data-tab="solarpunk" class="btn">☀️🌱 2F齐平/1F真下沉/柔和海岸总览</button>
-          <button data-tab="bridges" class="btn">🌉 15桥(4桥拱门) + 36坡「距广场相对数格表」</button>
-          <button data-tab="yards" class="btn">🏡 10友邻 &amp; 公共建筑(含广场相对定位)</button>
-          <button data-tab="eco" class="btn">🐟 全生态刷新 &amp; 2F封水防漏铁律</button>
+          <button data-tab="decorcats" class="btn active">🪑🌿 12大类家具植物 &amp; 22个实机小栖地</button>
+          <button data-tab="tweaks" class="btn">🔧 已完工地形 8 处补铲微调表(仅82格)</button>
+          <button data-tab="v6landscape" class="btn">🌊🏔️ v6.0 八大山水美学升级</button>
+          <button data-tab="solarpunk" class="btn">☀️🌱 2F齐平/1F真下沉街区</button>
+          <button data-tab="bridges" class="btn">🌉 15桥 + 36坡相对数格表</button>
+          <button data-tab="yards" class="btn">🏡 10友邻 &amp; 公共建筑</button>
+          <button data-tab="eco" class="btn">🐟 全生态刷新 &amp; 负荷防吞砖</button>
           <button data-tab="photos" class="btn">📷 8大立体机位</button>
         </div>
       </div>
 
-      <div id="tab-v6landscape" class="tab-panel active">
+      <div id="tab-decorcats" class="tab-panel active">
+        <div class="tip-box">
+          <b>🪑🌿 为什么采用「12大类实机软装植物 + 22个官方小栖地」装修体系？</b><br/>
+          完全对齐《星布谷地》实机<b>星球建设-物品模式</b>与官方图鉴分类：<b>同大类内的任意同尺寸家具/植物均可自由平替</b>（不必卡死尚未抽到或未解锁的单一限定家具！），同时严格遵守实机底层铁律：<br/>
+          ① <b>Dual-Grid（<code>0.0</code>家具网 vs <code>+0.5</code>地形水网）零红框</b>：<b>乔木/果树/花卉/大型景观</b> 100% 落在四角全平的 <code>0.0</code> 纯草格（绝不跨半格崖边或压砖）；硬质路面/木栈道采用<b>盆栽花箱</b>点缀；水岸/崖边半格采用实机允许收边的<b>灌木丛(75负荷)、栅栏围栏、路灯</b>。<br/>
+          ② <b>全岛 22 处官方「小栖地」满额嵌入</b>：囊括<b>全部 10 位友邻亲密 3 级专属小栖地</b> + <b>5 大稀有鱼虫海产诱集小栖地</b>（<code>听溪炊火地→红纹鳜</code>、<code>微风花丛地→收获蚁</code>、<code>树影摇丛地→甘薯龟花金虫</code>、<code>花丛水影地→黄蜻</code>、<code>晚灯响沙地→心鸟蛤</code>）！<br/>
+          ③ <b>Bilibili WIKI 实机负荷全区块安全（峰值仅 <code>7,125 / 10,000</code>）&amp; 零挡路防吞砖</b>：三大 30 格农田区块（自带 6,000 作物负荷）周边采用 <code>75</code> 低负荷花灌并将风车/谷仓/水车跨区块分流至东邻区块；<code>4F</code> 11×6 控矿坪保持 100% 净草，全岛每一可建区块均保留 <code>≥44</code> 格无装饰纯草。
+        </div>
+        <h3 style="margin:12px 0 6px;font-size:14px;">一、游戏一致 12 大类家具·装饰·植物图例与替换规则表（点击可在地图单独高亮该大类）</h3>
+        <div class="table-wrap">
+          <table class="ref-table">
+            <thead><tr><th>大类简标 &amp; 筛选</th><th>大类名称 &amp; 类别</th><th>全岛布设格数</th><th>实机单格负荷</th><th>游戏图鉴同大类可自由替换代表物件</th><th>Dual-Grid (0.0网) 实机摆放铁律</th></tr></thead>
+            <tbody id="decorCatRows"></tbody>
+          </table>
+        </div>
+        <h3 style="margin:16px 0 6px;font-size:14px;">二、全岛嵌入的 22 处游戏官方「小栖地」配方与精准落位表</h3>
+        <div class="table-wrap">
+          <table class="ref-table">
+            <thead><tr><th>编号 &amp; 跳转</th><th>官方小栖地名称</th><th>星级 &amp; 判定范围</th><th>落位分区 &amp; 距2F广场数格</th><th>游戏内必摆大类 / 指定家具组合</th><th>专属友邻 / 诱集稀有生物收益</th></tr></thead>
+            <tbody id="habitatRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="tab-tweaks" class="tab-panel">
+        <div class="tip-box">
+          <b>🔧 给已完成 v6.0 地形/水域/路线玩家的「3~5 分钟补铲微调指南」（全图仅 82 格 · 占全图 0.3%！）</b><br/>
+          您已完工的 <b>15 座桥、36 处坡道、全部屋址、主干路网与 4 大刷鱼湖核心 100% 原封不动</b>！因《星布谷地》地形/水体采用 <code>+0.5</code> 半格网，而种树、种花、摆椅子采用 <code>0.0</code> 整格网，原版有 8 处窄台地/木钓栈边缘会跨半格悬崖或水岸导致<b>红框禁放</b>。只需对照下表（或在上方勾选<b>「🔧 描边82格装修补铲微调」</b>，亦可在单屏 HUD 切换至<b>「🔧 仅补铲微调」</b>阶段）微调这 8 处边角，全岛 782 格家具植物即可 100% 丝滑落位！
+        </div>
+        <div class="table-wrap">
+          <table class="ref-table">
+            <thead><tr><th>微调编号</th><th>微调区域</th><th>微调范围 &amp; 距2F广场定位</th><th>改动格数</th><th>游戏内具体补铲 / 填水动作</th><th>解决的实机装修红框痛点</th></tr></thead>
+            <tbody id="tweakRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="tab-v6landscape" class="tab-panel">
         <div class="tip-box">
           <b>🌊🏔️ 为什么采用「城方山水圆」双轨并行设计？</b><br/>
           <b>v6.0 进阶山水美学版</b>在 <b>100% 保留全部 22 处建筑屋址、15 座桥梁、36 处 <code>+1F</code> 坡道坐标一格不动</b>（日常收菜跑图丝滑度与 v5.0 完全一致！）的前提下，重塑了 <b>1,540+ 格</b>自然山脊、曲水溪流、多级错位叠瀑与海岬月亮湾（地形曲率由 <code>7.7% → 22.2%</code>，水岸曲率由 <code>7.8% → 27.0%</code>，并通过全部 <b>10 项实机封水/承重/防杂鱼/步行连通校验 0 报错</b>）。<br/>
@@ -425,24 +514,37 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
     }
 
     const baseZones = decodeGrid(BASE_ZONES_RLE);
+    const DECOR_CATS = BUNDLE.decorCategories || [];
+    const DECOR_CAT_MAP = new Map(DECOR_CATS.map(c => [c.id, c]));
+    const TWEAK_LIST = BUNDLE.terrainTweaks || [];
+    const HABITAT_LIST = BUNDLE.habitatSpots || [];
+
+    const prevElev6 = V6_GRID_DATA.prevElevRLE ? decodeGrid(V6_GRID_DATA.prevElevRLE) : null;
+    const prevWater6 = V6_GRID_DATA.prevWaterRLE ? decodeGrid(V6_GRID_DATA.prevWaterRLE) : null;
+    const tweakMask = V6_GRID_DATA.tweakMaskRLE ? decodeGrid(V6_GRID_DATA.tweakMaskRLE) : new Uint8Array(MAP_W * MAP_H);
+    let tweakTotal = 0;
+    for (let i = 0; i < tweakMask.length; i++) if (tweakMask[i]) tweakTotal++;
+
     const EDITIONS = {
       v5: {
         elev: decodeGrid(BUNDLE.elevRLE),
         water: decodeGrid(BUNDLE.waterRLE),
         road: decodeGrid(BUNDLE.roadRLE),
-        badge: '📐 双轨蓝图 · v5.0 省力方正速建版 (直边快铲 × 极简数格)',
-        sub: '2F广场四门零高差平层主城 · 横平竖直极简拉线铲地（92%正交直边，适合首期最快速度完工成型） · 4桥拱门 + 36处+1F合规坡',
-        stats: 'v5.0 省力基线：地形折角 7.7% · 水岸折角 7.8% · 11格瀑布',
-        microTag: 'v5.0 省力方正版 · 2=广场层'
+        decor: BUNDLE.decorRLE ? decodeGrid(BUNDLE.decorRLE) : new Uint8Array(MAP_W * MAP_H),
+        badge: '📐 双轨蓝图 · v5.0 省力方正速建版 (直边快铲 + 12大类全岛软装)',
+        sub: '2F广场四门零高差平层主城 · 横平竖直极简拉线铲地 + 786格12大类实机家具植物 & 22个官方小栖地（全区块负荷 < 7,200/10,000）',
+        stats: 'v5.0 省力基线：12大类软装 786 格 · 22个实机小栖地 · 峰值负荷 7,125/10,000',
+        microTag: 'v5.0 省力版 · 含12大类软装'
       },
       v6: {
         elev: decodeGrid(V6_GRID_DATA.elevRLE),
         water: decodeGrid(V6_GRID_DATA.waterRLE),
         road: decodeGrid(V6_GRID_DATA.roadRLE),
-        badge: '🌊🏔️ 双轨蓝图 · v6.0 进阶山水美学版 (曲水叠瀑 × 有机等高线)',
-        sub: '城方山水圆：保留 2F广场四门零高差主城 & 15桥36坡原位不动 · 升级双处三叠飞瀑、竹涧花溪谷、92格新月湖垂钓栈、八角莲瓣镜湖与波浪新月梯田（10项实机规则 0 报错）',
-        stats: 'v6.0 美学升级：地形曲率 22.2% (×2.9) · 水系曲率 27.0% (×3.5) · 17格叠瀑',
-        microTag: 'v6.0 山水美学版 · 2=广场层'
+        decor: V6_GRID_DATA.decorRLE ? decodeGrid(V6_GRID_DATA.decorRLE) : new Uint8Array(MAP_W * MAP_H),
+        badge: '🌊🏔️ 双轨蓝图 · v6.1 进阶山水 × 12大类全岛软装植物版 (Dual-Grid零红框)',
+        sub: '城方山水圆 + 全岛软装落位：12大类 782 格实机家具/装饰/植物 · 22处官方小栖地 · 仅 82 格 Dual-Grid 装修平齐微调（14项实机校验 0 报错）',
+        stats: `12大类软装 782 格 · 22个实机小栖地 · 装修补铲仅 ${tweakTotal} 格`,
+        microTag: 'v6.1 山水软装版 · 2=广场层'
       }
     };
 
@@ -459,8 +561,10 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
     let elevGrid = EDITIONS.v6.elev;
     let waterGrid = EDITIONS.v6.water;
     let roadGrid = EDITIONS.v6.road;
+    let decorGrid = EDITIONS.v6.decor;
     let layerSlice = 'all';
     let activeScenicId = null;
+    let activeCatFilter = 0; // 0 = all categories, 1..12 = single category spotlight
 
     const LAYER_COLORS = ['#b1e291','#A3D070','#93c956','#79c440','#5cb837','#4ca42a','#3e941d','#298c19','#1b7511','#0e640d'];
     const ROAD_COLORS = { 1:'#f59e0b', 2:'#64748b', 3:'#f472b6', 4:'#b45309', 5:'#dc2626', 6:'#c084fc', 7:'#d97706' };
@@ -485,7 +589,9 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
     }
 
     const cellObjMap = new Map();
+    const ecoHintMap = new Map();
     BUNDLE.buildings.forEach(b => {
+      if (HUB_KINDS.has(b.kind)) return; // Open-air plazas render per-tile furniture inside!
       const x0 = Math.round(b.x), y0 = Math.round(b.y);
       for (let yy = y0; yy < y0 + b.h; yy++)
         for (let xx = x0; xx < x0 + b.w; xx++)
@@ -495,8 +601,8 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
       if (d.eco === 'fish') return;
       for (let yy = d.y; yy < d.y + d.h; yy++)
         for (let xx = d.x; xx < d.x + d.w; xx++)
-          if (!cellObjMap.has(`${xx},${yy}`))
-            cellObjMap.set(`${xx},${yy}`, { type: 'decor', id: d.id, tag: d.tag, color: d.color, eco: d.eco });
+          if (!ecoHintMap.has(`${xx},${yy}`))
+            ecoHintMap.set(`${xx},${yy}`, { id: d.id, tag: d.tag, color: d.color, eco: d.eco });
     });
     BUNDLE.bridges.forEach(br => {
       for (let yy = br.y; yy < br.y + br.h; yy++)
@@ -508,6 +614,169 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
         for (let xx = rp.x; xx < rp.x + rp.w; xx++)
           cellObjMap.set(`${xx},${yy}`, { type: 'ramp', id: rp.id, tag: rp.id });
     });
+
+    function countDecorByCategory(grid) {
+      const counts = new Map();
+      let total = 0;
+      for (let i = 0; i < grid.length; i++) {
+        const cid = grid[i];
+        if (cid > 0) {
+          counts.set(cid, (counts.get(cid) || 0) + 1);
+          total++;
+        }
+      }
+      return { counts, total };
+    }
+
+    function renderDecorCatBar() {
+      const bar = document.getElementById('decorCatBar');
+      const tip = document.getElementById('decorCatRuleTip');
+      const { counts, total } = countDecorByCategory(decorGrid);
+      bar.innerHTML = `<span style="font-size:11.5px;font-weight:700;color:var(--muted);white-space:nowrap;">🪑🌿 12大类筛选：</span>`;
+
+      const allBtn = document.createElement('button');
+      allBtn.className = activeCatFilter === 0 ? 'cat-chip active' : 'cat-chip';
+      allBtn.textContent = `全部大类 (${total})`;
+      allBtn.onclick = () => { activeCatFilter = 0; renderDecorCatBar(); drawAll(); };
+      bar.appendChild(allBtn);
+
+      DECOR_CATS.forEach(cat => {
+        const cnt = counts.get(cat.id) || 0;
+        const btn = document.createElement('button');
+        btn.className = activeCatFilter === cat.id ? 'cat-chip active' : 'cat-chip';
+        btn.innerHTML = `<span class="cat-dot" style="background:${cat.color};color:${cat.fg};">${cat.sym}</span>${cat.short} <span class="mono" style="opacity:0.8;">${cnt}</span>`;
+        btn.onclick = () => {
+          activeCatFilter = (activeCatFilter === cat.id) ? 0 : cat.id;
+          if (activeCatFilter > 0 && viewMode !== 'decor' && viewMode !== 'all') {
+            viewMode = 'decor';
+            document.querySelectorAll('#modeSwitch button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'decor'));
+          }
+          renderDecorCatBar();
+          drawAll();
+        };
+        bar.appendChild(btn);
+      });
+
+      if (activeCatFilter > 0) {
+        const cat = DECOR_CAT_MAP.get(activeCatFilter);
+        tip.innerHTML = `🎯 当前单独高亮 <b>【${cat.sym} · ${cat.name}】</b>（全岛 <b>${counts.get(cat.id) || 0}</b> 格 · 单格负荷 ~<b>${cat.load}</b>）：可自由选用 <b>${cat.items}</b> —— <i>${cat.rule}</i>`;
+      } else {
+        tip.innerHTML = `💡 <b>同大类自由替换提示</b>：点击上方任一标签可单独高亮该类落位；大样图中外圈带路面底色即表示摆在砖路/木栈道上，纯草格种树/花，青色描边为已完工地形仅 <b>${tweakTotal}</b> 格的 Dual-Grid 补铲微调格。`;
+      }
+    }
+
+    function renderDecorHandbookTables() {
+      const { counts } = countDecorByCategory(EDITIONS.v6.decor);
+      document.getElementById('decorCatRows').innerHTML = DECOR_CATS.map(c => `
+        <tr>
+          <td>
+            <span class="badge" style="background:${c.color};color:${c.fg};font-size:12px;">${c.sym} · ${c.short}</span><br/>
+            <button class="btn btn-sm" style="margin-top:4px;" onclick="filterCategoryFromTable(${c.id})">🔍 地图高亮</button>
+          </td>
+          <td><b>${c.name}</b><br/><span class="badge-sec" style="margin-top:3px;">${c.group === 'plant' ? '🌿 植物生态大类' : '🪑 家具造景大类'}</span></td>
+          <td class="mono"><b>${counts.get(c.id) || 0}</b> 格</td>
+          <td class="mono">~<b>${c.load}</b> / 格</td>
+          <td>${c.items}</td>
+          <td>${c.rule}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('habitatRows').innerHTML = HABITAT_LIST.map(h => `
+        <tr>
+          <td class="mono"><b>${h.id}</b><br/><button class="btn btn-sm" style="margin-top:4px;" onclick="focusSpot(${h.x}, ${h.y}, '🏛️ 官方小栖地 · ${h.name}', '${h.zone} (${h.size} · ${h.stars})', '${h.recipe}', '${h.bonus}')">📍 定位大样图</button></td>
+          <td><b>『${h.name}』</b></td>
+          <td class="mono"><span style="color:#d97706;font-weight:700;">${h.stars}</span><br/>范围 ${h.size}</td>
+          <td class="mono"><b>${h.zone}</b><br/>(${h.x}, ${h.y}) · <span style="color:var(--primary);font-weight:600;">${plazaOffset(h.x, h.y)}</span></td>
+          <td>${h.recipe}</td>
+          <td><b>${h.bonus}</b></td>
+        </tr>
+      `).join('');
+
+      document.getElementById('tweakRows').innerHTML = TWEAK_LIST.map(t => `
+        <tr>
+          <td class="mono"><b style="color:#0891b2;">${t.id}</b><br/><button class="btn btn-sm" style="margin-top:4px;" onclick="focusTweak('${t.id}')">📍 定位微调点</button></td>
+          <td><b>${t.zone}</b></td>
+          <td class="mono">${t.box}<br/><span style="color:var(--primary);font-weight:600;">中心距广场：${plazaOffset(t.x, t.y)}</span></td>
+          <td class="mono"><b>${t.cells || ''}</b> 格</td>
+          <td>${t.change || t.box}</td>
+          <td>${t.reason}</td>
+        </tr>
+      `).join('');
+    }
+
+    window.filterCategoryFromTable = function(catId) {
+      activeCatFilter = catId;
+      viewMode = 'decor';
+      document.querySelectorAll('#modeSwitch button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'decor'));
+      renderDecorCatBar();
+      drawAll();
+      document.getElementById('mainViewport').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    window.focusSpot = function(x, y, badge, title, recipe, bonus) {
+      activeScenicId = null;
+      selectedId = '';
+      microCenter = { x, y };
+      if (zoom < 2) {
+        zoom = 2.2;
+        document.querySelectorAll('.zoom-btn').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.zoom) === 2.2));
+      }
+      panX = x - (MAP_W / zoom) / 2;
+      panY = y - (VIEW_H / zoom) / 2;
+      clampPan();
+      const cid = chunkOf(x, y);
+      const ld = BUNDLE.chunkLoads[cid] || 0;
+      document.getElementById('cardSepBadge').textContent = badge;
+      document.getElementById('cardChunkLoad').textContent = `区块 ${cid} · 含软装总负荷 ${ld.toLocaleString()}/10,000`;
+      document.getElementById('cardTitle').textContent = title;
+      document.getElementById('cardCoords').innerHTML = `
+        <div class="meta-box"><div class="meta-label">中心定位坐标</div><div class="meta-val mono">(${x}, ${y}) · 区块 ${cid}</div></div>
+        <div class="meta-box"><div class="meta-label">所在层高</div><div class="meta-val mono" style="color:var(--primary)">${relToPlazaLayer(elevGrid[y * MAP_W + x])}</div></div>
+        <div class="meta-box"><div class="meta-label">📐 距2F广场四缘</div><div class="meta-val mono">${plazaOffset(x, y)}</div></div>
+        <div class="meta-box"><div class="meta-label">大样图窗口</div><div class="meta-val mono">26×20 格逐格显示大类</div></div>
+      `;
+      updateBoxCatSummary(x - 13, y - 10, 26, 20);
+      document.getElementById('cardDecorHeading').textContent = '🪑🌿 必摆家具/植物组合（同大类可替换）：';
+      document.getElementById('cardDecor').textContent = recipe;
+      document.getElementById('cardPhotoHeading').textContent = '✨ 实机激活效果 & 装修收益：';
+      document.getElementById('cardPhoto').textContent = bonus;
+      renderScenicTourBar();
+      renderJumpBar();
+      drawAll();
+      document.getElementById('microCanvas').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    window.focusTweak = function(tid) {
+      const t = TWEAK_LIST.find(x => x.id === tid);
+      if (!t) return;
+      document.getElementById('chkTweaks').checked = true;
+      window.focusSpot(t.x, t.y, `🔧 装修补铲微调 ${t.id}`, t.zone, `【补铲动作】${t.change || t.box}`, `【实机Dual-Grid效用】${t.reason}`);
+    };
+
+    function updateBoxCatSummary(bx, by, bw, bh) {
+      const counts = new Map();
+      let tweaksInBox = 0;
+      const x0 = Math.max(0, bx), y0 = Math.max(0, by);
+      const x1 = Math.min(MAP_W - 1, bx + bw - 1), y1 = Math.min(MAP_H - 1, by + bh - 1);
+      for (let yy = y0; yy <= y1; yy++) {
+        for (let xx = x0; xx <= x1; xx++) {
+          const idx = yy * MAP_W + xx;
+          const cid = decorGrid[idx];
+          if (cid > 0) counts.set(cid, (counts.get(cid) || 0) + 1);
+          if (currentEdition === 'v6' && tweakMask[idx]) tweaksInBox++;
+        }
+      }
+      const wrap = document.getElementById('cardCatPills');
+      const entries = Array.from(counts.entries()).sort((a, b) => a[0] - b[0]);
+      if (!entries.length) {
+        wrap.innerHTML = `<span class="sub">此窗口为原生锁死广场或纯草控矿留白区</span>`;
+        return;
+      }
+      wrap.innerHTML = entries.map(([cid, cnt]) => {
+        const c = DECOR_CAT_MAP.get(cid);
+        return `<span class="cat-mini-pill"><span class="cat-dot" style="background:${c.color};color:${c.fg};">${c.sym}</span>${c.short} ×<b>${cnt}</b></span>`;
+      }).join('') + (tweaksInBox > 0 ? `<span class="cat-mini-pill" style="border-color:#06b6d4;color:#0891b2;">🔧补铲微调 ×<b>${tweaksInBox}</b>格</span>` : '');
+    }
 
     document.getElementById('v6UpgradeRows').innerHTML = V6_UPGRADES.map(u => `
       <tr>
@@ -538,6 +807,8 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
     document.getElementById('photoRows').innerHTML = BUNDLE.photoSpots
       .map(p => `<tr><td class="mono"><b>${p.id}</b></td><td><b>${p.name}</b></td><td class="mono">(${p.x}, ${p.y})<br/><span style="color:var(--primary)">${plazaOffset(p.x, p.y)}</span></td><td>${p.dir}</td><td>${p.desc}</td></tr>`)
       .join('');
+
+    renderDecorHandbookTables();
 
     document.querySelectorAll('#refTabs button').forEach(btn => {
       btn.onclick = () => {
@@ -575,11 +846,13 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
       elevGrid = cfg.elev;
       waterGrid = cfg.water;
       roadGrid = cfg.road;
+      decorGrid = cfg.decor;
       document.querySelectorAll('#editionSwitch button').forEach(b => b.classList.toggle('active', b.dataset.edition === ed));
       document.getElementById('editionHeroBadge').textContent = cfg.badge;
       document.getElementById('editionHeroSub').textContent = cfg.sub;
-      document.getElementById('editionStatsBadge').textContent = `${cfg.stats} · 差异格 ${diffCount.toLocaleString()} 处`;
+      document.getElementById('editionStatsBadge').textContent = cfg.stats;
       document.getElementById('microEditionBadge').textContent = cfg.microTag;
+      renderDecorCatBar();
       drawAll();
     }
 
@@ -611,8 +884,9 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
         clampPan();
       }
       const cid = chunkOf(u.x, u.y);
-      document.getElementById('cardSepBadge').textContent = `🌊 v6.0 山水美学升级 ${u.id} · ${u.tag}`;
-      document.getElementById('cardChunkLoad').textContent = `区块 ${cid} · 随时点击上方切换 v5.0 对比`;
+      const ld = BUNDLE.chunkLoads[cid] || 0;
+      document.getElementById('cardSepBadge').textContent = `🌊 v6.1 山水&软装升级 ${u.id} · ${u.tag}`;
+      document.getElementById('cardChunkLoad').textContent = `区块 ${cid} · 含软装总负荷 ${ld.toLocaleString()}/10,000`;
       document.getElementById('cardTitle').textContent = u.name;
       document.getElementById('cardCoords').innerHTML = `
         <div class="meta-box"><div class="meta-label">景观中心坐标</div><div class="meta-val mono">(${u.x}, ${u.y}) · 区块 ${cid}</div></div>
@@ -620,9 +894,10 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
         <div class="meta-box"><div class="meta-label">📐 照抄数格(距广场四缘)</div><div class="meta-val mono">${plazaOffset(u.x, u.y)}</div></div>
         <div class="meta-box"><div class="meta-label">大样图当前窗口</div><div class="meta-val mono">26×20 格实时对准中心</div></div>
       `;
-      document.getElementById('cardDecorHeading').textContent = '🔄 v5.0 省力版 ➔ v6.0 进阶山水版升级对比：';
+      updateBoxCatSummary(u.x - 13, u.y - 10, 26, 20);
+      document.getElementById('cardDecorHeading').textContent = '🔄 v5.0 省力版 ➔ v6.1 山水&软装升级对比：';
       document.getElementById('cardDecor').textContent = u.diff;
-      document.getElementById('cardPhotoHeading').textContent = '🛠️ 游戏内省力铲地 / 挖水口诀：';
+      document.getElementById('cardPhotoHeading').textContent = '🛠️ 游戏内省力铲地 / 挖水 / 软装口诀：';
       document.getElementById('cardPhoto').textContent = u.tip;
       renderScenicTourBar();
       renderJumpBar();
@@ -644,7 +919,7 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
         const cid = chunkOf(b.x + b.w / 2, b.y + b.h / 2);
         const ld = BUNDLE.chunkLoads[cid] || b.load;
         document.getElementById('cardSepBadge').textContent = b.sep;
-        document.getElementById('cardChunkLoad').textContent = `区块 ${cid} · 预估负荷 ${ld.toLocaleString()}/10,000`;
+        document.getElementById('cardChunkLoad').textContent = `区块 ${cid} · 含软装总负荷 ${ld.toLocaleString()}/10,000`;
         document.getElementById('cardTitle').textContent = b.name;
         document.getElementById('cardCoords').innerHTML = `
           <div class="meta-box"><div class="meta-label">左上角坐标 &amp; 尺寸</div><div class="meta-val mono">(${Math.round(b.x)}, ${Math.round(b.y)}) · ${b.w}×${b.h}</div></div>
@@ -652,7 +927,8 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
           <div class="meta-box"><div class="meta-label">📐 照抄数格(距广场四缘)</div><div class="meta-val mono">${b.id === 'plaza' ? '全图数格基准原点 (79..98, 64..90)' : plazaOffset(b.x, b.y)}</div></div>
           <div class="meta-box"><div class="meta-label">街区/院落包络框</div><div class="meta-val mono">X:${yx}..${yx+yw-1} Y:${yy}..${yy+yh-1}</div></div>
         `;
-        document.getElementById('cardDecorHeading').textContent = '🛠️ 区域过渡衔接 & 真实家具配单：';
+        updateBoxCatSummary(yx, yy, yw, yh);
+        document.getElementById('cardDecorHeading').textContent = '🛠️ 区域过渡衔接 & 真实家具/小栖地配单：';
         document.getElementById('cardDecor').textContent = b.decor;
         document.getElementById('cardPhotoHeading').textContent = '📷 生活烟火 & 太阳朋克出片构图：';
         document.getElementById('cardPhoto').textContent = b.photo;
@@ -690,8 +966,10 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
       const visW = MAP_W / zoom;
       const cellPx = cssW / visW;
       const showDiff = document.getElementById('chkDiff').checked;
+      const showTweaks = document.getElementById('chkTweaks').checked && currentEdition === 'v6';
+      const showCatTiles = document.getElementById('chkCatTiles').checked || viewMode === 'decor';
 
-      mainCtx.fillStyle = (viewMode === 'road' || viewMode === 'eco') ? '#bae6fd' : '#7dd3fc';
+      mainCtx.fillStyle = (viewMode === 'road' || viewMode === 'eco' || viewMode === 'decor') ? '#bae6fd' : '#7dd3fc';
       mainCtx.fillRect(0, 0, cssW, cssH);
 
       const startX = Math.max(0, Math.floor(panX));
@@ -709,13 +987,12 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
           const lv = elevGrid[idx];
           const sl = z === 2 ? sliceState(lv) : 'below';
 
-          if (z === 1) mainCtx.fillStyle = viewMode === 'road' ? '#fef3c7' : '#fbcfe8';
+          if (z === 1) mainCtx.fillStyle = (viewMode === 'road' || viewMode === 'decor') ? '#fef3c7' : '#fbcfe8';
           else if (z === 4) mainCtx.fillStyle = '#c4b5fd';
           else mainCtx.fillStyle = LAYER_COLORS[Math.max(0, Math.min(9, lv - 1))];
           mainCtx.fillRect(sx, sy, cellPx + 0.4, cellPx + 0.4);
 
           if (z === 2 && viewMode !== 'eco') {
-            // 4-directional topographic relief shading & contour edges
             if (y + 1 < MAP_H && baseZones[(y + 1) * MAP_W + x] === 2 && elevGrid[(y + 1) * MAP_W + x] < lv) {
               mainCtx.fillStyle = 'rgba(15, 23, 42, 0.30)';
               mainCtx.fillRect(sx, sy + cellPx * 0.73, cellPx + 0.4, Math.max(1, cellPx * 0.29));
@@ -734,13 +1011,13 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
             }
           }
 
-          if ((viewMode === 'road' || viewMode === 'eco') && z === 2) {
-            mainCtx.fillStyle = 'rgba(255,255,255,0.36)';
+          if ((viewMode === 'road' || viewMode === 'eco' || viewMode === 'decor') && z === 2) {
+            mainCtx.fillStyle = viewMode === 'decor' ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.36)';
             mainCtx.fillRect(sx, sy, cellPx + 0.4, cellPx + 0.4);
           }
           const wt = waterGrid[idx];
           if (wt > 0) {
-            mainCtx.fillStyle = wt === 3 ? '#0284c7' : (wt === 2 ? '#06b6d4' : (viewMode === 'eco' ? '#93c5fd' : '#3b82f6'));
+            mainCtx.fillStyle = wt === 3 ? '#0284c7' : (wt === 2 ? '#06b6d4' : ((viewMode === 'eco' || viewMode === 'decor') ? '#93c5fd' : '#3b82f6'));
             mainCtx.fillRect(sx, sy, cellPx + 0.4, cellPx + 0.4);
             if (wt === 2) {
               mainCtx.fillStyle = 'rgba(255,255,255,0.55)';
@@ -749,8 +1026,29 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
           }
           const rd = roadGrid[idx];
           if (rd > 0) {
-            mainCtx.fillStyle = viewMode === 'eco' ? 'rgba(100,116,139,0.3)' : (ROAD_COLORS[rd] || '#f59e0b');
+            mainCtx.fillStyle = viewMode === 'eco' ? 'rgba(100,116,139,0.3)' : (viewMode === 'decor' ? (ROAD_COLORS[rd] + '66') : (ROAD_COLORS[rd] || '#f59e0b'));
             mainCtx.fillRect(sx, sy, cellPx + 0.35, cellPx + 0.35);
+          }
+
+          // Render per-tile 12-Category Furniture, Decorations & Plants!
+          const dcid = decorGrid[idx];
+          if (dcid > 0 && showCatTiles && viewMode !== 'road' && viewMode !== 'excel') {
+            if (activeCatFilter === 0 || activeCatFilter === dcid) {
+              const cat = DECOR_CAT_MAP.get(dcid);
+              if (cat) {
+                const pad = viewMode === 'decor' ? 0 : Math.max(0.4, cellPx * 0.12);
+                mainCtx.fillStyle = cat.color;
+                mainCtx.fillRect(sx + pad, sy + pad, Math.max(1.2, cellPx - pad * 2), Math.max(1.2, cellPx - pad * 2));
+                if (viewMode === 'decor' && activeCatFilter === dcid) {
+                  mainCtx.strokeStyle = '#ffffff';
+                  mainCtx.lineWidth = Math.max(1, cellPx * 0.18);
+                  mainCtx.strokeRect(sx, sy, cellPx, cellPx);
+                }
+              }
+            } else if (viewMode === 'decor' && activeCatFilter > 0) {
+              mainCtx.fillStyle = 'rgba(100,116,139,0.22)';
+              mainCtx.fillRect(sx, sy, cellPx, cellPx);
+            }
           }
 
           // Lego Layer-Slice construction filter overlay
@@ -769,6 +1067,11 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
             mainCtx.lineWidth = Math.max(0.9, cellPx * 0.18);
             mainCtx.strokeRect(sx + 0.4, sy + 0.4, Math.max(1, cellPx - 0.8), Math.max(1, cellPx - 0.8));
           }
+          if (showTweaks && tweakMask[idx]) {
+            mainCtx.strokeStyle = '#06b6d4';
+            mainCtx.lineWidth = Math.max(1.2, cellPx * 0.24);
+            mainCtx.strokeRect(sx + 0.3, sy + 0.3, Math.max(1.2, cellPx - 0.6), Math.max(1.2, cellPx - 0.6));
+          }
         }
       }
 
@@ -784,15 +1087,24 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
           mainCtx.beginPath(); mainCtx.moveTo(0, sy); mainCtx.lineTo(cssW, sy); mainCtx.stroke();
         }
         if (cellPx >= 9 || viewMode === 'excel') {
-          mainCtx.font = `600 ${Math.max(8, Math.min(12, Math.floor(cellPx * 0.58)))}px monospace`;
+          mainCtx.font = `700 ${Math.max(8, Math.min(12, Math.floor(cellPx * 0.58)))}px sans-serif`;
           mainCtx.textAlign = 'center'; mainCtx.textBaseline = 'middle';
           for (let y = startY; y < endY; y++) {
             for (let x = startX; x < endX; x++) {
               const idx = y * MAP_W + x;
+              const dcid = decorGrid[idx];
+              const sx = (x - panX + 0.5) * cellPx, sy = (y - panY + 0.5) * cellPx;
+              if (dcid > 0 && showCatTiles && viewMode !== 'road' && viewMode !== 'excel' && (activeCatFilter === 0 || activeCatFilter === dcid)) {
+                const cat = DECOR_CAT_MAP.get(dcid);
+                if (cat) {
+                  mainCtx.fillStyle = cat.fg;
+                  mainCtx.fillText(cat.sym, sx, sy + 0.5);
+                  continue;
+                }
+              }
               if (baseZones[idx] !== 2) continue;
               const wt = waterGrid[idx], lv = elevGrid[idx];
               if (viewMode === 'excel' && lv <= 1 && wt === 0 && cellPx < 8) continue;
-              const sx = (x - panX + 0.5) * cellPx, sy = (y - panY + 0.5) * cellPx;
               if (wt === 2) { mainCtx.fillStyle = '#ffffff'; mainCtx.fillText('▼', sx, sy); }
               else if (wt === 3 && cellPx >= 10) { mainCtx.fillStyle = '#ffffff'; mainCtx.fillText('鱼', sx, sy); }
               else if (lv >= 2 || cellPx >= 12) {
@@ -826,9 +1138,9 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
           if (d.eco === 'fish') {
             mainCtx.strokeStyle = '#ffffff'; mainCtx.lineWidth = 2; mainCtx.strokeRect(rx, ry, rw, rh);
           } else {
-            mainCtx.fillStyle = d.color + (viewMode === 'eco' ? 'ee' : 'aa');
-            mainCtx.strokeStyle = isEcoZone ? '#ffffff' : '#0f172a';
-            mainCtx.lineWidth = isEcoZone ? 1.8 : 0.9;
+            mainCtx.fillStyle = d.color + (viewMode === 'eco' ? 'cc' : '44');
+            mainCtx.strokeStyle = isEcoZone ? '#ffffff' : d.color;
+            mainCtx.lineWidth = isEcoZone ? 1.8 : 1.1;
             mainCtx.fillRect(rx, ry, rw, rh); mainCtx.strokeRect(rx, ry, rw, rh);
           }
           if (viewMode === 'eco' || cellPx >= 4.2 || isEcoZone) {
@@ -879,14 +1191,25 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
         const st = KIND_COLORS[b.kind] || KIND_COLORS.neighbor;
         const rx = (b.x - panX) * cellPx, ry = (b.y - panY) * cellPx, rw = b.w * cellPx, rh = b.h * cellPx;
         const isSel = b.id === selectedId;
+        const isHub = HUB_KINDS.has(b.kind);
         if (isSel) {
           mainCtx.strokeStyle = '#ffffff'; mainCtx.lineWidth = 4; mainCtx.strokeRect(rx - 2, ry - 2, rw + 4, rh + 4);
           mainCtx.strokeStyle = '#ef4444'; mainCtx.lineWidth = 2; mainCtx.strokeRect(rx - 3, ry - 3, rw + 6, rh + 6);
         }
-        mainCtx.fillStyle = (viewMode === 'road' || viewMode === 'eco') ? st.fill + '99' : st.fill;
-        mainCtx.strokeStyle = b.id === 'plaza' ? '#0d9488' : st.stroke;
-        mainCtx.lineWidth = b.id === 'plaza' ? 2.2 : 1.4;
-        mainCtx.fillRect(rx, ry, rw, rh); mainCtx.strokeRect(rx, ry, rw, rh);
+        if (isHub && (viewMode === 'decor' || showCatTiles)) {
+          // Draw open-air park hub as clean dashed border so per-tile stalls/containers/chairs shine through!
+          mainCtx.save();
+          mainCtx.strokeStyle = st.fill;
+          mainCtx.lineWidth = 1.6;
+          mainCtx.setLineDash([3, 2]);
+          mainCtx.strokeRect(rx, ry, rw, rh);
+          mainCtx.restore();
+        } else {
+          mainCtx.fillStyle = (viewMode === 'road' || viewMode === 'eco' || viewMode === 'decor') ? st.fill + '99' : st.fill;
+          mainCtx.strokeStyle = b.id === 'plaza' ? '#0d9488' : st.stroke;
+          mainCtx.lineWidth = b.id === 'plaza' ? 2.2 : 1.4;
+          mainCtx.fillRect(rx, ry, rw, rh); mainCtx.strokeRect(rx, ry, rw, rh);
+        }
         if (b.id === 'plaza') {
           mainCtx.fillStyle = '#94a3b8'; mainCtx.fillRect(rx + 4.5*cellPx, ry + 0.5*cellPx, 11*cellPx, 8*cellPx);
           mainCtx.fillStyle = '#16a34a'; mainCtx.beginPath(); mainCtx.arc(rx + 10*cellPx, ry + 15*cellPx, 3*cellPx, 0, Math.PI*2); mainCtx.fill();
@@ -894,7 +1217,7 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
         if (viewMode !== 'eco' || isSel) {
           mainCtx.font = '700 10.5px sans-serif';
           const tw = mainCtx.measureText(b.short).width;
-          const lx = rx + rw/2, ly = (b.kind === 'neighbor' || HUB_KINDS.has(b.kind)) ? ry - 7 : ry + rh/2;
+          const lx = rx + rw/2, ly = (b.kind === 'neighbor' || isHub) ? ry - 7 : ry + rh/2;
           mainCtx.fillStyle = isSel ? '#dc2626' : st.badge;
           mainCtx.beginPath(); mainCtx.roundRect(lx - tw/2 - 3.5, ly - 6.5, tw + 7, 13, 3); mainCtx.fill();
           mainCtx.fillStyle = '#ffffff'; mainCtx.textAlign = 'center'; mainCtx.textBaseline = 'middle';
@@ -902,7 +1225,7 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
         }
       });
 
-      if (document.getElementById('chkPhotos').checked && viewMode !== 'eco') {
+      if (document.getElementById('chkPhotos').checked && viewMode !== 'eco' && viewMode !== 'decor') {
         BUNDLE.photoSpots.forEach(p => {
           const px = (p.x - panX) * cellPx, py = (p.y - panY) * cellPx;
           mainCtx.fillStyle = '#be123c'; mainCtx.strokeStyle = '#ffffff'; mainCtx.lineWidth = 1.5;
@@ -949,6 +1272,8 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
       const y0 = Math.max(0, Math.min(MAP_H - ROWS, microCenter.y - Math.floor(ROWS / 2)));
       document.getElementById('microRangeText').textContent = `X: ${x0}..${x0 + COLS - 1} · Y: ${y0}..${y0 + ROWS - 1} · 中心距广场[${plazaOffset(x0 + 13, y0 + 10)}]`;
       const showDiff = document.getElementById('chkDiff').checked;
+      const showTweaks = document.getElementById('chkTweaks').checked && currentEdition === 'v6';
+      const showCatTiles = document.getElementById('chkCatTiles').checked || viewMode === 'decor';
 
       const dpr = window.devicePixelRatio || 1;
       const rect = microCanvas.getBoundingClientRect();
@@ -980,6 +1305,7 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
           let sym = '', symColor = 'rgba(15,23,42,0.78)';
           const lv = gy < MAP_H ? elevGrid[idx] : 0;
           const wt = gy < MAP_H ? waterGrid[idx] : 0;
+          const rd = gy < MAP_H ? roadGrid[idx] : 0;
           if (gy < MAP_H) {
             if (z === 2) { sym = String(lv); if (lv >= 6) symColor = '#ffffff'; }
             if (wt > 0) {
@@ -987,12 +1313,41 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
               microCtx.fillRect(px, py, cw, ch);
               sym = wt === 3 ? '鱼' : (wt === 2 ? '▼' : '~'); symColor = '#ffffff';
             }
-            const rd = roadGrid[idx];
             if (rd > 0) {
-              microCtx.fillStyle = ROAD_COLORS[rd]; microCtx.fillRect(px + 1.5, py + 1.5, cw - 3, ch - 3);
+              microCtx.fillStyle = ROAD_COLORS[rd];
+              microCtx.fillRect(px + 1.2, py + 1.2, cw - 2.4, ch - 2.4);
               sym = String(lv); symColor = '#ffffff';
             }
           }
+
+          const ecoHint = ecoHintMap.get(`${gx},${gy}`);
+          if (ecoHint && gy < MAP_H && decorGrid[idx] === 0 && rd === 0 && wt === 0) {
+            if (ecoHint.eco === 'ore') {
+              microCtx.fillStyle = 'rgba(245, 158, 11, 0.38)';
+              microCtx.fillRect(px + 1, py + 1, cw - 2, ch - 2);
+              sym = '矿'; symColor = '#78350f';
+            } else if (ecoHint.eco === 'flower' && ((gx + gy) % 2 === 1)) {
+              sym = '空'; symColor = '#831843';
+            }
+          }
+
+          // Per-tile 12-Category Furniture & Plant Rendering!
+          const dcid = gy < MAP_H ? decorGrid[idx] : 0;
+          if (dcid > 0 && showCatTiles && viewMode !== 'road' && viewMode !== 'excel') {
+            if (activeCatFilter === 0 || activeCatFilter === dcid) {
+              const cat = DECOR_CAT_MAP.get(dcid);
+              if (cat) {
+                const inset = rd > 0 ? 2.4 : 1.0; // Preserve visible road-color frame if placed on pavement/deck!
+                microCtx.fillStyle = cat.color;
+                microCtx.fillRect(px + inset, py + inset, cw - inset * 2, ch - inset * 2);
+                sym = cat.sym;
+                symColor = cat.fg;
+              }
+            } else if (activeCatFilter > 0) {
+              symColor = 'rgba(15,23,42,0.3)';
+            }
+          }
+
           const obj = cellObjMap.get(`${gx},${gy}`);
           if (obj) {
             if (obj.type === 'arch') {
@@ -1002,14 +1357,7 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
             }
             else if (obj.type === 'bridge') { microCtx.fillStyle = '#fef08a'; microCtx.fillRect(px+0.5,py+0.5,cw-1,ch-1); sym='桥'; symColor='#713f12'; }
             else if (obj.type === 'ramp') { microCtx.fillStyle = '#fed7aa'; microCtx.fillRect(px+0.5,py+0.5,cw-1,ch-1); sym='坡'; symColor='#7c2d12'; }
-            else if (obj.type === 'decor') {
-              if (obj.eco === 'flower' && ((gx + gy) % 2 === 1)) { sym = '空'; symColor = '#831843'; }
-              else {
-                microCtx.fillStyle = obj.color; microCtx.fillRect(px+1,py+1,cw-2,ch-2);
-                sym = obj.eco === 'ore' ? '矿' : (obj.eco === 'flower' ? '花' : (obj.eco === 'bug' ? '虫' : obj.tag[0]));
-                symColor = '#0f172a';
-              }
-            } else {
+            else {
               const st = KIND_COLORS[obj.type] || KIND_COLORS.neighbor;
               microCtx.fillStyle = st.fill; microCtx.fillRect(px+0.5,py+0.5,cw-1,ch-1);
               sym = st.sym;
@@ -1032,8 +1380,13 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
           microCtx.strokeStyle = 'rgba(15,23,42,0.32)'; microCtx.lineWidth = 0.7; microCtx.strokeRect(px, py, cw, ch);
           if (gy < MAP_H && showDiff && diffMask[idx]) {
             microCtx.strokeStyle = wt > 0 ? '#fde047' : '#fb7185';
-            microCtx.lineWidth = 1.6;
+            microCtx.lineWidth = 1.5;
             microCtx.strokeRect(px + 0.9, py + 0.9, cw - 1.8, ch - 1.8);
+          }
+          if (gy < MAP_H && showTweaks && tweakMask[idx]) {
+            microCtx.strokeStyle = '#06b6d4';
+            microCtx.lineWidth = 2.0;
+            microCtx.strokeRect(px + 0.8, py + 0.8, cw - 1.6, ch - 1.6);
           }
           if (sym && cw >= 10) {
             microCtx.fillStyle = symColor;
@@ -1073,6 +1426,7 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
       const x0 = Math.max(0, Math.min(MAP_W - 26, microCenter.x - 13));
       const y0 = Math.max(0, Math.min(MAP_H - 20, microCenter.y - 10));
       let q = `edition=${currentEdition}`;
+      if (viewMode === 'decor') q += `&phase=decor`;
       if (activeScenicId) q += `&scenic=${activeScenicId}`;
       else if (selectedId) q += `&focus=${selectedId}`;
       else q += `&box=${x0},${y0},${x0 + 25},${y0 + 19}`;
@@ -1098,15 +1452,25 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
       const gx = Math.floor(panX + (e.clientX - rect.left) / cellPx);
       const gy = Math.floor(panY + (e.clientY - rect.top) / cellPx);
       if (gx >= 0 && gx < MAP_W && gy >= 0 && gy < MAP_H) {
-        const idx = gy * MAP_W + gx, lv = elevGrid[idx], wt = waterGrid[idx], rd = roadGrid[idx];
+        const idx = gy * MAP_W + gx, lv = elevGrid[idx], wt = waterGrid[idx], rd = roadGrid[idx], dcid = decorGrid[idx];
         const obj = cellObjMap.get(`${gx},${gy}`);
         const rdNames = ['','2F星石光能环路','公园石板路','2F风车花径路','木纹休息甲板','1F红砖商业街','1F音符大道','野趣沙土路'];
         const lvTag = lv === 2 ? '2F(广场齐平)' : (lv === 1 ? '1F(下沉/海岸)' : `${lv}F`);
-        const diffTag = diffMask[idx] ? ` · ✨山水升级格(v5=${EDITIONS.v5.elev[idx]}F)` : '';
         let extra = obj && obj.type === 'arch'
           ? ` · 🌉${obj.id} (${obj.layer}F桥跨${lv}F路)`
           : (wt === 3 ? ' · 🐟活水刷鱼池' : (wt === 2 ? ' · 💧叠瀑落差' : (wt === 1 ? ` · 🪞${lv}F曲水镜渠` : (rd ? ' · 🛣️' + rdNames[rd] : ''))));
-        document.getElementById('hoverReadout').textContent = `(${gx}, ${gy}) [${plazaOffset(gx, gy)}] · ${chunkOf(gx, gy)} · ${lvTag}${extra}${diffTag}`;
+        if (dcid > 0) {
+          const cat = DECOR_CAT_MAP.get(dcid);
+          if (cat) extra += ` · 🪑【${cat.sym}·${cat.name}】(${cat.items.split('、').slice(0,2).join('/')})`;
+        }
+        let tweakTag = '';
+        if (currentEdition === 'v6' && tweakMask[idx] && prevElev6 && prevWater6) {
+          const oldLv = prevElev6[idx], oldWt = prevWater6[idx];
+          tweakTag = ` · 🔧装修微调(原v6:${oldLv}F${oldWt ? '水' : '陆'}➔现${lv}F${wt ? '水' : '陆'})`;
+        } else if (diffMask[idx]) {
+          tweakTag = ` · ✨v6山水格(v5=${EDITIONS.v5.elev[idx]}F)`;
+        }
+        document.getElementById('hoverReadout').textContent = `(${gx}, ${gy}) [${plazaOffset(gx, gy)}] · ${chunkOf(gx, gy)} · ${lvTag}${extra}${tweakTag}`;
       }
       if (!dragging) return;
       const dx = e.clientX - startClientX, dy = e.clientY - startClientY;
@@ -1134,6 +1498,7 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
         }
         activeScenicId = null;
         selectedId = '';
+        updateBoxCatSummary(microCenter.x - 13, microCenter.y - 10, 26, 20);
         renderScenicTourBar();
         renderJumpBar();
         drawAll();
@@ -1151,12 +1516,14 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
       };
     });
     document.getElementById('chkDiff').onchange = drawAll;
+    document.getElementById('chkTweaks').onchange = drawAll;
+    document.getElementById('chkCatTiles').onchange = drawAll;
 
     document.querySelectorAll('#modeSwitch button').forEach(btn => {
       btn.onclick = () => {
         viewMode = btn.dataset.mode;
         document.querySelectorAll('#modeSwitch button').forEach(b => b.classList.toggle('active', b === btn));
-        drawMain();
+        drawAll();
       };
     });
     document.querySelectorAll('.zoom-btn').forEach(btn => {
@@ -1182,19 +1549,25 @@ table.ref-table th { color: var(--muted); font-weight: 600; background: var(--se
 
     window.addEventListener('resize', drawAll);
     const edMatch = window.location.hash.match(/edition=(v5|v6)/i);
+    const modeMatch = window.location.hash.match(/mode=(all|decor|eco|road|excel)/i);
+    if (modeMatch) {
+      viewMode = modeMatch[1].toLowerCase();
+      document.querySelectorAll('#modeSwitch button').forEach(b => b.classList.toggle('active', b.dataset.mode === viewMode));
+    }
     setEdition(edMatch ? edMatch[1].toLowerCase() : 'v6');
+    const tweakMatch = window.location.hash.match(/tweak=(T[1-8])/i);
     const scenicMatch = window.location.hash.match(/scenic=(U[1-8])/i);
     const hashMatch = window.location.hash.match(/focus=([a-z0-9_]+)/i);
-    if (scenicMatch) {
+    if (tweakMatch) {
+      window.focusTweak(tweakMatch[1].toUpperCase());
+    } else if (scenicMatch) {
       selectScenicUpgrade(scenicMatch[1].toUpperCase(), true);
     } else if (hashMatch && BUNDLE.buildings.some(b => b.id === hashMatch[1])) {
-      viewMode = 'all';
-      document.querySelectorAll('#modeSwitch button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'all'));
       zoom = 2.2;
       document.querySelectorAll('.zoom-btn').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.zoom) === 2.2));
       selectBuilding(hashMatch[1], true);
     } else {
-      selectScenicUpgrade('U4', false);
+      selectBuilding('park1', false);
     }
   </script>
 </body>

@@ -385,17 +385,19 @@
         <div class="row-left">
           <span style="font-size:12px;font-weight:700;">🔀 蓝图版本：</span>
           <div id="hudEditionGroup" class="seg-group">
-            <button id="btnHudV6" data-ed="v6" class="btn active">🌊🏔️ v6.0 进阶山水版</button>
-            <button id="btnHudV5" data-ed="v5" class="btn">📐 v5.0 省力方正版</button>
+            <button id="btnHudV6" data-ed="v6" class="btn active">🌊🏔️ v6.1 山水软装版</button>
+            <button id="btnHudV5" data-ed="v5" class="btn">📐 v5.0 省力软装版</button>
           </div>
 
           <span style="font-size:12px;font-weight:700;margin-left:6px;">⛏️ 施工阶段滤镜：</span>
           <div id="phaseGroup" class="seg-group">
-            <button data-phase="all" class="btn active" title="同时显示层高、水体、道路与桥坡">🗺️ 全要素</button>
+            <button data-phase="all" class="btn active" title="同时显示层高、水体、道路、桥坡与12大类家具植物">🗺️ 全要素</button>
+            <button data-phase="decor" class="btn" title="第四步软装落位(0.0家具网)：仅报12大类家具·装饰·植物摆位，支持一键跳至有软装行">🪑🌿 ④仅摆软装植物</button>
+            <button data-phase="tweak" class="btn" title="专为已完成v6.0地形水域玩家准备：仅高亮全岛82格为消除半格红框而做的补铲微调点(T1~T8)">🔧 仅补铲微调(82格)</button>
             <button data-phase="elev" class="btn" title="第一步平推土台：自动合并同海拔格，忽略路面装饰">① 仅铲层高</button>
             <button data-phase="water" class="btn" title="第二步挖水封岸：清晰区分留岸格与水渠/鱼湖/叠瀑">② 仅挖水系</button>
             <button data-phase="road" class="btn" title="第三步铺路架桥：仅报7色道路与15桥36坡">③ 仅铺路桥</button>
-            <button data-phase="diff" class="btn" title="仅高亮 v5.0 升级到 v6.0 需要改动的圆角与曲水格">✨ 仅v6改造差</button>
+            <button data-phase="diff" class="btn" title="仅高亮 v5.0 升级到 v6.1 需要改动的圆角与曲水格">✨ v6山水差</button>
           </div>
         </div>
 
@@ -688,18 +690,26 @@
       }
 
       const baseZones = decodeGrid(BASE_ZONES_RLE);
+      const DECOR_CATS = BUNDLE.decorCategories || [];
+      const DECOR_CAT_MAP = new Map(DECOR_CATS.map(c => [c.id, c]));
+      const prevElev6 = V6_GRID_DATA.prevElevRLE ? decodeGrid(V6_GRID_DATA.prevElevRLE) : null;
+      const prevWater6 = V6_GRID_DATA.prevWaterRLE ? decodeGrid(V6_GRID_DATA.prevWaterRLE) : null;
+      const tweakMask = V6_GRID_DATA.tweakMaskRLE ? decodeGrid(V6_GRID_DATA.tweakMaskRLE) : new Uint8Array(MAP_W * MAP_H);
+
       const EDITIONS = {
         v5: {
           elev: decodeGrid(BUNDLE.elevRLE),
           water: decodeGrid(BUNDLE.waterRLE),
           road: decodeGrid(BUNDLE.roadRLE),
-          label: 'v5.0 省力版'
+          decor: BUNDLE.decorRLE ? decodeGrid(BUNDLE.decorRLE) : new Uint8Array(MAP_W * MAP_H),
+          label: 'v5.0 省力软装版'
         },
         v6: {
           elev: decodeGrid(V6_GRID_DATA.elevRLE),
           water: decodeGrid(V6_GRID_DATA.waterRLE),
           road: decodeGrid(V6_GRID_DATA.roadRLE),
-          label: 'v6.0 山水版'
+          decor: V6_GRID_DATA.decorRLE ? decodeGrid(V6_GRID_DATA.decorRLE) : new Uint8Array(MAP_W * MAP_H),
+          label: 'v6.1 山水软装版'
         }
       };
 
@@ -725,6 +735,7 @@
         lounge:    { fill: '#d97706', sym: '憩', fg: '#ffffff' },
         grove:     { fill: '#65a30d', sym: '林', fg: '#ffffff' }
       };
+      const HUB_KINDS = new Set(['market', 'solarpunk', 'lounge', 'grove']);
 
       function plazaOffset(x, y) {
         const rx = Math.round(x), ry = Math.round(y);
@@ -741,6 +752,7 @@
 
       const cellObjMap = new Map();
       BUNDLE.buildings.forEach(b => {
+        if (HUB_KINDS.has(b.kind)) return; // Open-air hubs render per-tile 12-category furniture inside!
         const x0 = Math.round(b.x), y0 = Math.round(b.y);
         for (let yy = y0; yy < y0 + b.h; yy++)
           for (let xx = x0; xx < x0 + b.w; xx++)
@@ -773,7 +785,7 @@
         U5: [45, 71, 67, 93],
         U6: [117, 17, 146, 43],
         U7: [114, 55, 146, 93],
-        U8: [71, 92, 106, 121]
+        U8: [71, 92, 106, 133]
       };
 
       const ZONE_CATALOG = {
@@ -847,7 +859,7 @@
 
       let state = {
         edition: 'v6',
-        phase: 'all',        // all | elev | water | road | diff
+        phase: 'all',        // all | decor | tweak | elev | water | road | diff
         activeCat: 'scenic',
         zoneKey: 'scenic:U4',
         zoneTitle: '',
@@ -893,7 +905,7 @@
       }
 
       function progressBucketKey() {
-        return `${state.zoneKey}|${isVerticalWalk() ? 'col' : 'row'}`;
+        return `${state.zoneKey}|${state.phase === 'decor' ? 'decor|' : (state.phase === 'tweak' ? 'tweak|' : '')}${isVerticalWalk() ? 'col' : 'row'}`;
       }
 
       function getDoneSet() {
@@ -950,13 +962,15 @@
         const lv = ed.elev[idx];
         const wt = ed.water[idx];
         const rd = ed.road[idx];
+        const dcid = ed.decor ? ed.decor[idx] : 0;
         const obj = cellObjMap.get(`${gx},${gy}`);
         const isPlaza = gx >= PLAZA_X0 && gx <= PLAZA_X1 && gy >= PLAZA_Y0 && gy <= PLAZA_Y1;
 
         if (z === 0) {
           return { key: 'ocean', label: '原生海洋', voice: '海洋', sym: '海', bg: '#38bdf8', fg: '#0f172a', muted: true };
         }
-        if (z === 1) {
+        // Note: On 1F beach (z === 1), furniture & beach habitats CAN be placed (e.g. 沙滩影院地, 夕阳入海观赏地, 晚灯响沙地)!
+        if (z === 1 && (dcid === 0 || (state.phase !== 'decor' && state.phase !== 'all'))) {
           return { key: 'beach', label: '1F原生沙滩', voice: '沙滩', sym: '滩', bg: '#fbcfe8', fg: '#831843', muted: true };
         }
         if (z === 4) {
@@ -964,6 +978,62 @@
         }
         if (isPlaza) {
           return { key: 'plaza2f', label: '2F露卡树广场', voice: '广场基准', sym: '广', bg: '#94a3b8', fg: '#0f172a', muted: true };
+        }
+
+        // Phase 'decor': 12 Broad Categories Furniture, Decorations & Plants ONLY (0.0 Grid)
+        if (state.phase === 'decor') {
+          if (dcid > 0) {
+            const cat = DECOR_CAT_MAP.get(dcid);
+            if (cat) {
+              const surfTag = z === 1 ? '滩' : (rd > 0 ? ROAD_SHORT[rd][0] : `${lv}F`);
+              return {
+                key: `dcat:${dcid}`,
+                label: `${cat.short}(${surfTag})`,
+                voice: `摆${cat.short}`,
+                sym: cat.sym,
+                bg: cat.color,
+                fg: cat.fg,
+                muted: false
+              };
+            }
+          }
+          if (obj && obj.type !== 'decor') {
+            if (obj.type === 'arch' || obj.type === 'bridge') {
+              return { key: `ref_br:${obj.id}`, label: `桥${obj.id}(勿挡)`, voice: `桥${obj.id}`, sym: '桥', bg: '#334155', fg: '#fde047', muted: true };
+            }
+            if (obj.type === 'ramp') {
+              return { key: `ref_rp:${obj.id}`, label: `坡${obj.id}(勿挡)`, voice: `坡道`, sym: '坡', bg: '#334155', fg: '#fdba74', muted: true };
+            }
+            return { key: `ref_bld:${obj.id}`, label: `${obj.label}`, voice: `建筑占地`, sym: '屋', bg: '#4c1d95', fg: '#e9d5ff', muted: true };
+          }
+          if (wt > 0) {
+            return { key: 'ref_wt', label: '水面(留空)', voice: '水面', sym: '~', bg: '#1e3a8a', fg: '#93c5fd', muted: true };
+          }
+          return { key: 'nodecor', label: '留空(不摆)', voice: '留空', sym: '·', bg: '#1e293b', fg: '#64748b', muted: true };
+        }
+
+        // Phase 'tweak': 82-Cell Surgical Dual-Grid Terrain Touch-up ONLY (+0.5 Grid)
+        if (state.phase === 'tweak') {
+          if (state.edition === 'v6' && tweakMask[idx] && prevElev6 && prevWater6) {
+            const oldLv = prevElev6[idx], oldWt = prevWater6[idx];
+            if (wt !== oldWt) {
+              if (wt > 0) {
+                return { key: `tw_w:${lv}`, label: `补挖${lv}F水`, voice: `补挖${lv}层水`, sym: '~', bg: '#0284c7', fg: '#ffffff', muted: false };
+              }
+              return { key: `tw_fill:${lv}`, label: `填水留${lv}F岸`, voice: `填水留${lv}层岸`, sym: String(lv), bg: '#10b981', fg: '#042f2e', muted: false };
+            }
+            const act = lv > oldLv ? `垫高至${lv}F` : `削平至${lv}F`;
+            return {
+              key: `tw_lv:${lv}:${lv > oldLv ? 'u' : 'd'}`,
+              label: `${act}(原${oldLv}F)`,
+              voice: act,
+              sym: String(lv),
+              bg: lv > oldLv ? '#06b6d4' : '#f59e0b',
+              fg: '#0f172a',
+              muted: false
+            };
+          }
+          return { key: 'notweak', label: '已完工不动', voice: '不动', sym: '·', bg: '#1e293b', fg: '#64748b', muted: true };
         }
 
         // Phase 1: Elevation only
@@ -1050,8 +1120,8 @@
           };
         }
 
-        // Default Phase 'all': Full Construction Synthesis
-        if (obj) {
+        // Default Phase 'all': Full Construction Synthesis (including 12-Category Furniture/Plants!)
+        if (obj && obj.type !== 'decor') {
           if (obj.type === 'arch') {
             return { key: `arch:${obj.id}`, label: `3F拱桥门(${obj.id})`, voice: `3层拱桥${obj.id}`, sym: '拱', bg: '#f43f5e', fg: '#ffffff', muted: false };
           }
@@ -1061,27 +1131,28 @@
           if (obj.type === 'ramp') {
             return { key: `rp:${obj.id}`, label: `坡${obj.id}(${obj.fromL}→${obj.toL}F)`, voice: `${obj.fromL}上${obj.toL}层坡`, sym: '坡', bg: '#fed7aa', fg: '#7c2d12', muted: false };
           }
-          if (obj.type !== 'decor') {
-            const st = KIND_COLORS[obj.type] || KIND_COLORS.neighbor;
-            return { key: `bld:${obj.id}`, label: `${lv}F ${obj.label}`, voice: `${lv}层${obj.label.replace(/\(.*?\)/g,'')}`, sym: st.sym, bg: st.fill, fg: st.fg, muted: false };
-          }
+          const st = KIND_COLORS[obj.type] || KIND_COLORS.neighbor;
+          return { key: `bld:${obj.id}`, label: `${lv}F ${obj.label}`, voice: `${lv}层${obj.label.replace(/\(.*?\)/g,'')}`, sym: st.sym, bg: st.fill, fg: st.fg, muted: false };
         }
         if (wt > 0) {
           if (wt === 3) return { key: `wt3:${lv}`, label: `${lv}F刷鱼水`, voice: `${lv}层刷鱼水`, sym: '鱼', bg: '#0284c7', fg: '#ffffff', muted: false };
           if (wt === 2) return { key: `wt2:${lv}`, label: `${lv}F叠瀑▼`, voice: `${lv}层瀑布`, sym: '▼', bg: '#06b6d4', fg: '#ffffff', muted: false };
           return { key: `wt1:${lv}`, label: `${lv}F水渠`, voice: `${lv}层水渠`, sym: '~', bg: '#3b82f6', fg: '#ffffff', muted: false };
         }
+        if (dcid > 0) {
+          const cat = DECOR_CAT_MAP.get(dcid);
+          if (cat) {
+            const baseTag = rd > 0 ? `${lv}F${ROAD_SHORT[rd][0]}+` : `${lv}F`;
+            return { key: `all_dc:${lv}:${rd}:${dcid}`, label: `${baseTag}${cat.short}`, voice: `${lv}层${cat.short}`, sym: cat.sym, bg: cat.color, fg: cat.fg, muted: false };
+          }
+        }
         if (rd > 0) {
           const strad = checkDualGridStraddle(gx, gy);
           const hTag = strad ? '½' : '';
           return { key: `rd:${lv}:${rd}:${hTag}`, label: `${lv}F${ROAD_SHORT[rd]}${hTag}`, voice: `${lv}层${ROAD_SHORT[rd]}`, sym: String(lv), bg: ROAD_COLORS[rd], fg: '#ffffff', muted: false, straddle: !!strad };
         }
-        if (obj && obj.type === 'decor') {
-          if (obj.eco === 'flower' && ((gx + gy) % 2 === 1)) {
-            return { key: `flw_gap:${lv}`, label: `${lv}F育花留空`, voice: `${lv}层留空草`, sym: '空', bg: LAYER_COLORS[Math.max(0, Math.min(9, lv - 1))], fg: '#831843', muted: false };
-          }
-          const sym = obj.eco === 'ore' ? '矿' : (obj.eco === 'flower' ? '花' : (obj.eco === 'bug' ? '虫' : obj.tag[0]));
-          return { key: `dec:${lv}:${obj.tag}`, label: `${lv}F${obj.tag}`, voice: `${lv}层${obj.tag}`, sym, bg: obj.color, fg: '#0f172a', muted: false };
+        if (obj && obj.type === 'decor' && obj.eco === 'flower' && ((gx + gy) % 2 === 1)) {
+          return { key: `flw_gap:${lv}`, label: `${lv}F育花留空`, voice: `${lv}层留空草`, sym: '空', bg: LAYER_COLORS[Math.max(0, Math.min(9, lv - 1))], fg: '#831843', muted: false };
         }
         return {
           key: `grass:${lv}`,
@@ -1434,6 +1505,10 @@
               ctx.strokeStyle = '#fb7185';
               ctx.lineWidth = 1.6;
               ctx.strokeRect(px + 1, py + 1, cellPx - 2, cellPx - 2);
+            } else if (state.edition === 'v6' && tweakMask[idx] && (state.phase === 'tweak' || state.showDiffRing)) {
+              ctx.strokeStyle = '#22d3ee';
+              ctx.lineWidth = 1.9;
+              ctx.strokeRect(px + 1, py + 1, cellPx - 2, cellPx - 2);
             } else if (state.showDiffRing && diffMask[idx]) {
               ctx.strokeStyle = ed.water[idx] > 0 ? '#fde047' : '#fb7185';
               ctx.lineWidth = 1.6;
@@ -1757,6 +1832,7 @@
       function renderZoneMaterials() {
         const ed = EDITIONS[state.edition];
         const counts = new Map();
+        const decorCounts = new Map();
         const add = (label, swatch) => {
           const cur = counts.get(label) || { count: 0, swatch };
           cur.count++;
@@ -1766,6 +1842,16 @@
         for (let y = state.y0; y <= state.y1; y++) {
           for (let x = state.x0; x <= state.x1; x++) {
             const idx = y * MAP_W + x;
+            const dcid = ed.decor ? ed.decor[idx] : 0;
+            if (dcid > 0) {
+              const cat = DECOR_CAT_MAP.get(dcid);
+              if (cat) {
+                const k = `${cat.sym} ${cat.short}`;
+                const cur = decorCounts.get(k) || { count: 0, swatch: cat.color };
+                cur.count++;
+                decorCounts.set(k, cur);
+              }
+            }
             if (baseZones[idx] !== 2) continue;
             const lv = ed.elev[idx], wt = ed.water[idx], rd = ed.road[idx];
             add(`土层 ${lv}F`, LAYER_COLORS[Math.max(0, Math.min(9, lv - 1))]);
@@ -1788,9 +1874,10 @@
           }
         });
 
-        const rowsHtml = Array.from(counts.entries())
+        const primaryMap = state.phase === 'decor' ? decorCounts : counts;
+        const rowsHtml = Array.from(primaryMap.entries())
           .sort((a, b) => b[1].count - a[1].count)
-          .slice(0, 7)
+          .slice(0, 8)
           .map(([k, v]) => `
             <div class="stat-row">
               <span style="display:inline-flex;align-items:center;gap:6px;">
@@ -1798,7 +1885,16 @@
               </span>
               <b class="mono">${v.count} 格</b>
             </div>
-          `).join('');
+          `).join('') || '<div class="sub">当前窗口无此类施工项</div>';
+
+        const decorSubHtml = (state.phase !== 'decor' && decorCounts.size > 0)
+          ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border-subtle);font-size:11.5px;line-height:1.6;">
+               <div style="font-weight:700;color:var(--muted);margin-bottom:2px;">🪑🌿 区内家具·装饰·植物大类：</div>
+               ${Array.from(decorCounts.entries()).sort((a, b) => b[1].count - a[1].count).slice(0, 6).map(([k, v]) =>
+                 `<span style="display:inline-block;margin-right:8px;"><span style="width:8px;height:8px;border-radius:2px;background:${v.swatch};display:inline-block;margin-right:3px;"></span>${k}×<b>${v.count}</b></span>`
+               ).join('')}
+             </div>`
+          : '';
 
         const facHtml = facilities.length
           ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border-subtle);font-size:11.5px;line-height:1.6;">
@@ -1808,14 +1904,14 @@
              </div>`
           : '';
 
-        document.getElementById('zoneMaterialList').innerHTML = rowsHtml + facHtml;
+        document.getElementById('zoneMaterialList').innerHTML = rowsHtml + decorSubHtml + facHtml;
       }
 
       /* ================= 10. UI Refresh & Interactive Controls ================= */
       function renderZoneList() {
         const list = ZONE_CATALOG[state.activeCat] || [];
         const box = document.getElementById('zoneList');
-        const axisSuffix = isVerticalWalk() ? 'col' : 'row';
+        const axisSuffix = `${state.phase === 'decor' ? 'decor|' : (state.phase === 'tweak' ? 'tweak|' : '')}${isVerticalWalk() ? 'col' : 'row'}`;
         box.innerHTML = list.map(z => {
           const tot = isVerticalWalk() ? (z.x1 - z.x0 + 1) : (z.y1 - z.y0 + 1);
           const doneArr = savedProgress[`${z.key}|${axisSuffix}`] || [];
@@ -1893,12 +1989,19 @@
         const focusParam = state.zoneKey.startsWith('scenic:')
           ? `scenic=${state.zoneKey.split(':')[1]}`
           : (state.zoneKey.startsWith('yard:') ? `focus=${state.zoneKey.split(':')[1]}` : '');
-        document.getElementById('linkBackBlueprint').href = `./index.html#edition=${state.edition}${focusParam ? '&' + focusParam : ''}`;
+        const modeParam = state.phase === 'decor' ? '&mode=decor' : '';
+        document.getElementById('linkBackBlueprint').href = `./index.html#edition=${state.edition}${modeParam}${focusParam ? '&' + focusParam : ''}`;
 
         document.getElementById('zoneTitle').textContent = state.zoneTitle;
         document.getElementById('zoneDimBadge').textContent = `${state.x1 - state.x0 + 1}×${state.y1 - state.y0 + 1} 格`;
         document.getElementById('zoneTipText').textContent = state.zoneTip;
-        document.getElementById('btnNextDiff').style.display = state.phase === 'diff' ? 'inline-flex' : 'none';
+        const nextBtn = document.getElementById('btnNextDiff');
+        if (state.phase === 'diff' || state.phase === 'tweak' || state.phase === 'decor') {
+          nextBtn.style.display = 'inline-flex';
+          nextBtn.textContent = state.phase === 'decor' ? '⏭️ 跳至下一软装行' : (state.phase === 'tweak' ? '⏭️ 跳至下一微调行' : '⏭️ 跳至下一改造行');
+        } else {
+          nextBtn.style.display = 'none';
+        }
 
         // Active Line & Walk Direction Banner
         document.getElementById('curLineTitle').textContent = scan.lineLabel;
@@ -1910,7 +2013,11 @@
         document.getElementById('curPlazaAnchor').textContent = `📐 起点距2F广场：${plazaOffset(scan.firstCell.x, scan.firstCell.y)}`;
 
         const dgEl = document.getElementById('dualGridBanner');
-        if (state.phase === 'elev' || state.phase === 'water' || state.phase === 'diff') {
+        if (state.phase === 'tweak') {
+          dgEl.innerHTML = '🔧 <b>补铲微调阶段【山体/水域对偶网 (+0.5, +0.5)】</b>：专为<b>已完成v6.0地形水域路线</b>玩家设计！全岛仅 <b>82 格</b>边角微调（消除木钓台、观星台、松丘、伴星丘的半格跨崖/跨水红框），按上方 <b>⏭️ 跳至下一微调行</b> 快速补齐即可开始摆家具种植物！';
+        } else if (state.phase === 'decor') {
+          dgEl.innerHTML = '🪑🌿 <b>软装与植物落位阶段【物品/植物主网 (0.0, 0.0)】</b>：游戏白格线<b>100%贴齐2F广场石沿外框</b>。<b>同大类家具/植物可自由替换</b>（括号内标明落在 <code>2F/1F</code> 纯草、<code>木/红/星</code> 路面或 <code>滩</code> 沙滩上），全部通过实机 Dual-Grid 零红框与负荷安全校验！';
+        } else if (state.phase === 'elev' || state.phase === 'water' || state.phase === 'diff') {
           dgEl.innerHTML = '⛰️ <b>双网格对齐提示【当前：山体/水域对偶网 (+0.5, +0.5)】</b>：游戏白色网格线会<b>切过 2F 露卡树广场石沿正中央</b>（较路面网往东南错开半格）。请严格按 <b>①先铲层高 ➔ ②次挖水系 ➔ ③再架桥坡 ➔ ④最后铺路摆家具</b> 顺序施工！';
         } else {
           dgEl.innerHTML = '🛣️ <b>双网格对齐提示【当前：路面/家具/建筑主网 (0.0, 0.0)】</b>：游戏白色网格线<b>100% 贴齐 2F 广场石沿外框</b>。标有 <b><code>½</code>（珊瑚边）</b> 的水岸/崖边格因与地形网错开半格，铺路会缩成半格窄边；花卉/建筑若遇<b>红框禁放</b>，可改摆<b>灌木围栏 / 岩石围栏 / 盆栽 / 蘑菇灯</b>或留半格草岸！';
@@ -1983,20 +2090,26 @@
 
       function jumpToNextDiffLine() {
         const tot = totalSteps();
+        const ed = EDITIONS[state.edition];
+        const cellMatches = (idx) => {
+          if (state.phase === 'decor') return ed.decor && ed.decor[idx] > 0;
+          if (state.phase === 'tweak') return tweakMask[idx] > 0;
+          return diffMask[idx] > 0;
+        };
         for (let offset = 1; offset <= tot; offset++) {
           const cand = (state.stepIdx + offset) % tot;
           const coord = lineCoordForStep(cand);
-          let hasDiff = false;
+          let hit = false;
           if (!isVerticalWalk()) {
             for (let x = state.x0; x <= state.x1; x++) {
-              if (diffMask[coord * MAP_W + x]) { hasDiff = true; break; }
+              if (cellMatches(coord * MAP_W + x)) { hit = true; break; }
             }
           } else {
             for (let y = state.y0; y <= state.y1; y++) {
-              if (diffMask[y * MAP_W + coord]) { hasDiff = true; break; }
+              if (cellMatches(y * MAP_W + coord)) { hit = true; break; }
             }
           }
-          if (hasDiff) {
+          if (hit) {
             state.stepIdx = cand;
             state.selectedSegIdx = -1;
             refreshAll();
@@ -2249,7 +2362,7 @@
         document.querySelectorAll('#hudEditionGroup button').forEach(b => b.classList.toggle('active', b.dataset.ed === pEd));
       }
       const pPhase = params.get('phase');
-      if (['all', 'elev', 'water', 'road', 'diff'].includes(pPhase)) {
+      if (['all', 'decor', 'tweak', 'elev', 'water', 'road', 'diff'].includes(pPhase)) {
         state.phase = pPhase;
         document.querySelectorAll('#phaseGroup button').forEach(b => b.classList.toggle('active', b.dataset.phase === pPhase));
       }

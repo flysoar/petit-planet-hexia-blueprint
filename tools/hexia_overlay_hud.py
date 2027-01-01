@@ -75,7 +75,7 @@ SCENIC_BOXES = {
     "U5": (45, 71, 67, 93),
     "U6": (117, 17, 146, 43),
     "U7": (114, 55, 146, 93),
-    "U8": (71, 92, 106, 121),
+    "U8": (71, 92, 106, 133),
 }
 
 Matrix3x3 = List[List[float]]
@@ -2585,20 +2585,32 @@ class BlueprintModel:
         self.bundle: Dict[str, Any] = json.loads(bundle_json_str)
         v6_raw: Dict[str, Any] = json.loads(v6_json_str)
 
+        self.decor_cats: Dict[int, Dict[str, Any]] = {
+            int(c["id"]): c for c in self.bundle.get("decorCategories", [])
+        }
         self.editions = {
             "v5": {
                 "elev": decode_rle(self.bundle["elevRLE"], total),
                 "water": decode_rle(self.bundle["waterRLE"], total),
                 "road": decode_rle(self.bundle["roadRLE"], total),
-                "label": "v5.0省力版",
+                "decor": decode_rle(self.bundle["decorRLE"], total) if "decorRLE" in self.bundle else [0] * total,
+                "label": "v5.0省力软装版",
             },
             "v6": {
                 "elev": decode_rle(v6_raw["elevRLE"], total),
                 "water": decode_rle(v6_raw["waterRLE"], total),
                 "road": decode_rle(v6_raw["roadRLE"], total),
-                "label": "v6.0山水版",
+                "decor": decode_rle(v6_raw["decorRLE"], total) if "decorRLE" in v6_raw else [0] * total,
+                "label": "v6.1山水软装版",
             },
         }
+        self.tweak_mask = decode_rle(v6_raw["tweakMaskRLE"], total) if "tweakMaskRLE" in v6_raw else [0] * total
+        self.prev_elev6 = (
+            decode_rle(v6_raw["prevElevRLE"], total) if "prevElevRLE" in v6_raw else list(self.editions["v6"]["elev"])
+        )
+        self.prev_water6 = (
+            decode_rle(v6_raw["prevWaterRLE"], total) if "prevWaterRLE" in v6_raw else list(self.editions["v6"]["water"])
+        )
         self.diff_mask = [
             1
             if (
@@ -2609,8 +2621,11 @@ class BlueprintModel:
             for i in range(total)
         ]
 
+        hub_kinds = {"market", "solarpunk", "lounge", "grove"}
         self.cell_obj: Dict[Tuple[int, int], Dict[str, Any]] = {}
         for b in self.bundle.get("buildings", []):
+            if b.get("kind") in hub_kinds:
+                continue  # 露天功能广场/茶歇亭按逐格 12 大类家具与植物显示
             x0, y0 = round(b["x"]), round(b["y"])
             for yy in range(y0, y0 + b["h"]):
                 for xx in range(x0, x0 + b["w"]):
@@ -2754,13 +2769,28 @@ class BlueprintModel:
         """返回印在游戏白色圆角格子中央的简洁填色标签 (文字, 颜色)，随路面整格/地形半格自动切换关注重点。"""
         idx = gy * self.map_w + gx
         z = self.base_zones[idx]
+        ed = self.editions[edition]
+        dcid = ed["decor"][idx]
+        cat = self.decor_cats.get(dcid) if dcid > 0 else None
+
+        if z == 1:
+            if sub_grid == "road" and cat is not None and phase in ("all", "decor"):
+                return (f"滩{cat['sym']}({cat['short'][:2]})", cat["color"])
+            return ("", "#64748b")
         if z != 2:
             return ("", "#64748b")
         if self.plaza_x0 <= gx <= self.plaza_x1 and self.plaza_y0 <= gy <= self.plaza_y1:
             return ("广场2F" if sub_grid == "road" else "广场半沿", "#2dd4bf")
-        ed = self.editions[edition]
+
         lv, wt, rd = ed["elev"][idx], ed["water"][idx], ed["road"][idx]
         obj = self.cell_obj.get((gx, gy))
+        is_tweak = (edition == "v6" and bool(self.tweak_mask[idx]))
+
+        if phase == "tweak":
+            if not is_tweak:
+                return ("", "#475569")
+            tok = self.classify_cell(gx, gy, edition=edition, phase="tweak")
+            return (f"🔧{tok['label']}", "#22d3ee")
 
         if phase == "diff":
             if not self.diff_mask[idx]:
@@ -2770,17 +2800,27 @@ class BlueprintModel:
 
         # Terrain / Water (+0.5, +0.5) sub-grid: focus strictly on elevation & water digging!
         if sub_grid == "terrain":
+            tw_pfx = "🔧" if is_tweak else ""
             if wt == 3:
-                return (f"{lv}F鱼水", "#38bdf8")
+                return (f"{tw_pfx}{lv}F鱼水", "#22d3ee" if is_tweak else "#38bdf8")
             if wt == 2:
-                return (f"{lv}F瀑▼", "#22d3ee")
+                return (f"{tw_pfx}{lv}F瀑▼", "#22d3ee")
             if wt == 1:
-                return (f"{lv}F水~", "#60a5fa")
+                return (f"{tw_pfx}{lv}F水~", "#22d3ee" if is_tweak else "#60a5fa")
             if obj and obj["type"] == "ramp":
                 return (f"{obj['id']}坡({obj['fromL']}→{obj['toL']})", "#fdba74")
-            return (f"{lv}F土", "#fde047" if lv >= 3 else ("#86efac" if lv == 2 else "#cbd5e1"))
+            return (
+                f"{tw_pfx}{lv}F土",
+                "#22d3ee" if is_tweak else ("#fde047" if lv >= 3 else ("#86efac" if lv == 2 else "#cbd5e1")),
+            )
 
         # Road / Furniture / Building (0.0, 0.0) sub-grid:
+        if phase == "decor":
+            if cat is not None:
+                rd_tag = ROAD_SHORT[rd][0] if rd > 0 else ""
+                return (f"{lv}F{rd_tag}{cat['sym']}({cat['short'][:2]})", cat["color"])
+            return ("", "#475569")
+
         if obj:
             if obj["type"] in ("arch", "bridge"):
                 return (f"{obj['id']}桥({obj['layer']}F)", "#fde047")
@@ -2794,6 +2834,9 @@ class BlueprintModel:
             return (f"{lv}F瀑▼", "#22d3ee")
         if wt == 1:
             return (f"{lv}F水~", "#60a5fa")
+        if cat is not None and phase not in ("elev", "water", "road"):
+            rd_tag = ROAD_SHORT[rd][0] if rd > 0 else ""
+            return (f"{lv}F{rd_tag}{cat['sym']}", cat["color"])
         if rd > 0 and phase != "elev" and phase != "water":
             half_mark = "½" if self.check_dual_grid_straddle(gx, gy, edition=edition) else ""
             return (f"{lv}F{ROAD_SHORT[rd][:2]}{half_mark}", "#fb7185" if half_mark else ROAD_COLORS[rd])
@@ -2802,7 +2845,7 @@ class BlueprintModel:
     def inspect_tile_detail(
         self, gx: int, gy: int, edition: str = "v6", sub_grid: str = "road", cursor_kind: str = "green"
     ) -> Dict[str, Any]:
-        grid_badge = "[⛰️地形半格+0.5]" if sub_grid == "terrain" else "[🛣️路面整格0.0]"
+        grid_badge = "[⛰️地形半格+0.5]" if sub_grid == "terrain" else "[🛣️路面/家具整格0.0]"
         if not (0 <= gx < self.map_w and 0 <= gy < self.map_h):
             return {
                 "valid": False,
@@ -2818,7 +2861,8 @@ class BlueprintModel:
         idx = gy * self.map_w + gx
         z = self.base_zones[idx]
         ed = self.editions[edition]
-        lv, wt, rd = ed["elev"][idx], ed["water"][idx], ed["road"][idx]
+        lv, wt, rd, dcid = ed["elev"][idx], ed["water"][idx], ed["road"][idx], ed["decor"][idx]
+        cat = self.decor_cats.get(dcid) if dcid > 0 else None
         obj = self.cell_obj.get((gx, gy))
         in_plaza = self.plaza_x0 <= gx <= self.plaza_x1 and self.plaza_y0 <= gy <= self.plaza_y1
         coord_line = f"{grid_badge} ({gx},{gy}) [{self.chunk_of(gx, gy)}] · {self.plaza_offset(gx, gy)}"
@@ -2833,13 +2877,19 @@ class BlueprintModel:
                 "bg": "#0284c7", "fg": "#ffffff",
             }
         if z == 1:
+            b_surf = f"🛣️ 铺{ROAD_SHORT[rd]}" if rd > 0 else "🏖️ 原生粉白沙滩"
+            b_bg, b_fg = "#fbcfe8", "#831843"
+            if cat is not None:
+                b_surf += f" · 🪑 摆【{cat['sym']}·{cat['name']}】({cat['items']})"
+                if sub_grid == "road":
+                    b_bg, b_fg = cat["color"], cat["fg"]
             return {
                 "valid": True, "coord_line": coord_line,
-                "elev_line": "🏔️ 地层高度: 🏖️ 1F 原生沙滩（锁高保护区）",
+                "elev_line": "🏔️ 地层高度: 🏖️ 1F 原生沙滩（锁高保护区·可摆家具/禁种乔木）",
                 "water_line": "💧 水源情况: 🏖️ 滨海干沙滩（不可挖水）", "water_fg": "#f9a8d4",
-                "surface_line": f"🛣️ 铺{ROAD_SHORT[rd]}" if rd > 0 else "保留原生粉白沙滩",
-                "diff_line": "🚫 红框禁放：沙滩锁死不可铲地形/挖水" if cursor_kind == "red" else "",
-                "bg": "#fbcfe8", "fg": "#831843",
+                "surface_line": b_surf,
+                "diff_line": "🚫 红框禁放：沙滩锁死不可铲地形/挖水或种树" if cursor_kind == "red" else "",
+                "bg": b_bg, "fg": b_fg,
             }
         if z == 4:
             return {
@@ -2851,7 +2901,7 @@ class BlueprintModel:
                 "bg": "#c4b5fd", "fg": "#2e1065",
             }
         if in_plaza:
-            plaza_tip = "路面网格贴齐广场石沿外框(0.0)" if sub_grid == "road" else "地形网格切过广场石沿正中(+0.5)"
+            plaza_tip = "路面/家具网贴齐广场石沿外框(0.0)" if sub_grid == "road" else "地形网格切过广场石沿正中(+0.5)"
             return {
                 "valid": True, "coord_line": coord_line,
                 "elev_line": "🏔️ 地层高度: 🌟 2F 露卡树中心广场（原生锁死基准）",
@@ -2896,6 +2946,11 @@ class BlueprintModel:
             if wt == 0 and sub_grid == "road":
                 swatch_bg, swatch_fg = ROAD_COLORS[rd], "#ffffff"
 
+        if cat is not None:
+            parts.append(f"🪑 摆【{cat['sym']}·{cat['name']}】({cat['items']})")
+            if wt == 0 and not obj and sub_grid == "road":
+                swatch_bg, swatch_fg = cat["color"], cat["fg"]
+
         if obj:
             if obj["type"] == "arch":
                 parts.append(f"🌉 架3F拱桥门 {obj['id']}({obj['style']})")
@@ -2911,7 +2966,7 @@ class BlueprintModel:
                 swatch_bg, swatch_fg = "#8b5cf6", "#ffffff"
 
         if not parts:
-            parts.append("🌿 保留自然纯草地（无水无路）")
+            parts.append("🌿 保留自然纯草地（无水无路·防卡死留白）")
 
         notes: List[str] = []
         straddle_warn = self.check_dual_grid_straddle(gx, gy, edition=edition) if sub_grid == "road" else ""
@@ -2919,11 +2974,16 @@ class BlueprintModel:
             if straddle_warn:
                 notes.append("🚫 红框禁放 → " + straddle_warn.lstrip("⚠️ "))
             else:
-                notes.append("🚫 红框禁放：当前格在实机中跨了(+0.5)半格水岸/崖边，或尚未按先地形→次挖水→后路面顺序整平")
+                notes.append("🚫 红框禁放：当前格在实机中跨了(+0.5)半格水岸/崖边，或尚未完成82格装修补铲微调")
         elif straddle_warn:
             notes.append(straddle_warn)
 
-        if self.diff_mask[idx]:
+        if edition == "v6" and self.tweak_mask[idx]:
+            plv, pwt = self.prev_elev6[idx], self.prev_water6[idx]
+            notes.append(
+                f"🔧 装修补铲微调(原已完工:{plv}F{'水' if pwt > 0 else '草'}➔现:{lv}F{'水' if wt > 0 else '草'}，切+0.5山体网改1铲)"
+            )
+        elif self.diff_mask[idx]:
             lv5, wt5 = self.editions["v5"]["elev"][idx], self.editions["v5"]["water"][idx]
             notes.append(f"✨ v6改造格(原v5:{lv5}F{'水' if wt5 > 0 else '草'})")
 
@@ -2938,13 +2998,23 @@ class BlueprintModel:
         idx = gy * self.map_w + gx
         z = self.base_zones[idx]
         ed = self.editions[edition]
-        lv, wt, rd = ed["elev"][idx], ed["water"][idx], ed["road"][idx]
+        lv, wt, rd, dcid = ed["elev"][idx], ed["water"][idx], ed["road"][idx], ed["decor"][idx]
+        cat = self.decor_cats.get(dcid) if dcid > 0 else None
         obj = self.cell_obj.get((gx, gy))
         in_plaza = self.plaza_x0 <= gx <= self.plaza_x1 and self.plaza_y0 <= gy <= self.plaza_y1
 
         if z == 0:
             return {"key": "ocean", "label": "海洋", "voice": "海洋", "sym": "海", "bg": "#38bdf8", "fg": "#0f172a"}
         if z == 1:
+            if cat is not None and phase in ("all", "decor"):
+                return {
+                    "key": f"bch_dc:{dcid}",
+                    "label": f"沙滩{cat['short']}",
+                    "voice": f"沙滩摆{cat['short']}",
+                    "sym": cat["sym"],
+                    "bg": cat["color"],
+                    "fg": cat["fg"],
+                }
             return {"key": "beach", "label": "1F沙滩", "voice": "沙滩", "sym": "滩", "bg": "#fbcfe8", "fg": "#831843"}
         if z == 4:
             return {"key": "reef", "label": "礁岸", "voice": "礁岸", "sym": "礁", "bg": "#c4b5fd", "fg": "#2e1065"}
@@ -2953,6 +3023,40 @@ class BlueprintModel:
 
         bg_lv = LAYER_COLORS[max(0, min(9, lv - 1))]
         fg_lv = "#ffffff" if lv >= 6 else "#0f172a"
+
+        if phase == "tweak":
+            if edition != "v6" or not self.tweak_mask[idx]:
+                return {"key": "tw_same", "label": "不动", "voice": "不动", "sym": "·", "bg": "#1e293b", "fg": "#64748b"}
+            plv, pwt = self.prev_elev6[idx], self.prev_water6[idx]
+            if wt != pwt:
+                if wt > 0:
+                    return {"key": f"tw_w:{lv}", "label": f"补挖{lv}F水", "voice": f"补挖{lv}层水", "sym": "~", "bg": "#06b6d4", "fg": "#0f172a"}
+                return {"key": f"tw_f:{lv}", "label": f"填水留{lv}F", "voice": f"填水留{lv}层", "sym": str(lv), "bg": "#84cc16", "fg": "#0f172a"}
+            act = f"补垫至{lv}F" if lv > plv else f"补削至{lv}F"
+            return {"key": f"tw_lv:{act}", "label": act, "voice": act, "sym": str(lv), "bg": "#22d3ee" if lv > plv else "#fb7185", "fg": "#0f172a"}
+
+        if phase == "decor":
+            if cat is not None:
+                base_s = f"{lv}F{ROAD_SHORT[rd][0]}+" if rd > 0 else f"{lv}F"
+                return {
+                    "key": f"dc:{lv}:{rd}:{dcid}",
+                    "label": f"{base_s}{cat['short']}",
+                    "voice": f"{lv}层摆{cat['short']}",
+                    "sym": cat["sym"],
+                    "bg": cat["color"],
+                    "fg": cat["fg"],
+                }
+            if obj:
+                if obj["type"] in ("arch", "bridge"):
+                    return {"key": f"br:{obj['id']}", "label": f"{obj['layer']}F桥", "voice": "过桥留空", "sym": "桥", "bg": "#334155", "fg": "#fde047"}
+                if obj["type"] == "ramp":
+                    return {"key": f"rp:{obj['id']}", "label": f"坡{obj['id']}", "voice": "坡道留空", "sym": "坡", "bg": "#334155", "fg": "#fdba74"}
+                return {"key": f"b:{obj['id']}", "label": f"{obj['label']}", "voice": "建筑占地", "sym": "屋", "bg": "#4c1d95", "fg": "#e9d5ff"}
+            if wt > 0:
+                return {"key": f"w_dc:{wt}", "label": "水面留空", "voice": "水面", "sym": "~", "bg": "#0c4a6e", "fg": "#7dd3fc"}
+            if rd > 0:
+                return {"key": f"rd_dc:{rd}", "label": f"{ROAD_SHORT[rd]}留通", "voice": "路面留通", "sym": "路", "bg": "#1e293b", "fg": "#cbd5e1"}
+            return {"key": f"g_dc:{lv}", "label": f"{lv}F留白草", "voice": "留空草地", "sym": "·", "bg": "#14261c", "fg": "#86efac"}
 
         if phase == "elev":
             if obj and obj["type"] == "ramp":
@@ -3005,6 +3109,16 @@ class BlueprintModel:
             return {"key": f"w2:{lv}", "label": f"{lv}F叠瀑▼", "voice": f"{lv}层瀑布", "sym": "▼", "bg": "#06b6d4", "fg": "#ffffff"}
         if wt == 1:
             return {"key": f"w1:{lv}", "label": f"{lv}F水渠", "voice": f"{lv}层水渠", "sym": "~", "bg": "#3b82f6", "fg": "#ffffff"}
+        if cat is not None:
+            base_s = f"{lv}F{ROAD_SHORT[rd][0]}+" if rd > 0 else f"{lv}F"
+            return {
+                "key": f"all_dc:{lv}:{rd}:{dcid}",
+                "label": f"{base_s}{cat['short']}",
+                "voice": f"{lv}层{cat['short']}",
+                "sym": cat["sym"],
+                "bg": cat["color"],
+                "fg": cat["fg"],
+            }
         if rd > 0:
             return {"key": f"rd:{lv}:{rd}", "label": f"{lv}F{ROAD_SHORT[rd]}", "voice": f"{lv}层{ROAD_SHORT[rd]}", "sym": str(lv), "bg": ROAD_COLORS[rd], "fg": "#ffffff"}
         return {"key": f"g:{lv}", "label": f"{lv}F草", "voice": f"{lv}层草", "sym": str(lv), "bg": bg_lv, "fg": fg_lv}
@@ -3891,7 +4005,7 @@ def start_overlay_app(model: BlueprintModel) -> None:
     btn_ed.pack(side="left", padx=3)
 
     def cycle_phase() -> None:
-        order = ["all", "elev", "water", "road", "diff"]
+        order = ["all", "decor", "tweak", "elev", "water", "road", "diff"]
         app_state["phase"] = order[(order.index(app_state["phase"]) + 1) % len(order)]
         app_state["last_probe_sig"] = None
         refresh_ui()
@@ -3992,7 +4106,15 @@ def start_overlay_app(model: BlueprintModel) -> None:
         font=("Microsoft YaHei UI", 8, "bold"), command=lambda: trigger_action("toggle_lock")
     ).pack(side="right")
 
-    PHASE_NAMES = {"all": "全要素", "elev": "①铲层高", "water": "②挖水系", "road": "③铺路桥", "diff": "✨v6差异"}
+    PHASE_NAMES = {
+        "all": "全要素",
+        "decor": "④软装植物",
+        "tweak": "🔧补铲微调",
+        "elev": "①铲层高",
+        "water": "②挖水系",
+        "road": "③铺路桥",
+        "diff": "✨v6差异",
+    }
 
     def active_world_to_screen(x: float, y: float) -> Optional[Point2D]:
         if app_state["coord_mode"] == "visual" and vis_tracker.active:
@@ -4966,7 +5088,24 @@ def _load_image_as_bgra(img_path: Path) -> Tuple[bytes, int, int]:
 
 def run_cli_self_test(model: BlueprintModel, screenshot_path: Optional[Path] = None) -> None:
     tot_steps = 10 if HAS_CV2 else 5
-    print(f"[1/{tot_steps}] 蓝图加载校验: {model.map_w}×{model.map_h} 网格, {len(model.zones)} 个施工区 (OpenCV={'已启用' if HAS_CV2 else '未安装'})")
+    decor_v6_cnt = sum(1 for v in model.editions["v6"]["decor"] if v > 0)
+    tweak_cnt = sum(model.tweak_mask)
+    assert len(model.decor_cats) == 12, f"Expected 12 decor categories, got {len(model.decor_cats)}"
+    assert decor_v6_cnt >= 700, f"Expected >=700 decorated tiles in v6, got {decor_v6_cnt}"
+    assert tweak_cnt == 82, f"Expected 82 surgical tweak cells, got {tweak_cnt}"
+    # Verify all strict 0.0-flat flora & furniture (trees, fruit trees, flowers, seats, tables, stalls, landmarks, street items) have 0 straddles
+    strict_flat_straddles = sum(
+        1
+        for gy in range(1, model.map_h)
+        for gx in range(1, model.map_w)
+        if model.editions["v6"]["decor"][gy * model.map_w + gx] in (1, 2, 4, 5, 6, 7, 10, 12)
+        and model.check_dual_grid_straddle(gx, gy, "v6")
+    )
+    assert strict_flat_straddles == 0, f"Found {strict_flat_straddles} Dual-Grid straddling tiles in strict 0.0-flat categories!"
+    print(
+        f"[1/{tot_steps}] 蓝图加载校验: {model.map_w}×{model.map_h} 网格, {len(model.zones)} 个施工区, "
+        f"12大类软装={decor_v6_cnt}格(树/果/花/桌椅景观0跨崖跨水), 补铲微调={tweak_cnt}格 (OpenCV={'已启用' if HAS_CV2 else '未安装'})"
+    )
 
     # Test 2: Blueprint Dual-Grid Straddle Warning Check
     straddle_hits = sum(
